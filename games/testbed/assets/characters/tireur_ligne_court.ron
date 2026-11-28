@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §135) : `tireur_ligne` au rayon de recherche **trop court** (4 unités) : aucune position dégagée n'existe, la règle se retire et le
+// C-9 (testbed, conventions §136) : `tireur_ligne` au rayon de recherche **trop court** (4 unités) : aucune position dégagée n'existe, la règle se retire et le
 // comportement d'avant reprend (il tire dans le couvert, puis `Chase`), sans jamais rester figé sur place. Scénario `ligne_tir_sans_point`.
 (
     movement: (

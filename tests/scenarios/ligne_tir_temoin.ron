@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §135) : témoin de `ligne_tir_bouchee`. Même carte, mêmes positions, mais `tireur_sans_repli` (`Shoot` puis `Chase`, sans `ClearShot`) : le tireur
+// C-9 (testbed, conventions §136) : témoin de `ligne_tir_bouchee`. Même carte, mêmes positions, mais `tireur_sans_repli` (`Shoot` puis `Chase`, sans `ClearShot`) : le tireur
 // tire dans la caisse (la ligne reste coupée), qui perd des PV, et le joueur n'est pas touché. C'est le comportement d'avant le lot.
 //
 // À regarder : les flèches partent droit dans la caisse, qui s'abîme ; le tireur reste de l'autre côté.

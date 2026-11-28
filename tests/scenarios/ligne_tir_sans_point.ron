@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §135) : `tireur_ligne_court` (`ClearShot` au rayon de 4 unités) : aucune position dégagée à portée. La règle ne prend jamais la main
+// C-9 (testbed, conventions §136) : `tireur_ligne_court` (`ClearShot` au rayon de 4 unités) : aucune position dégagée à portée. La règle ne prend jamais la main
 // (`Shoot` retenu, jamais `ClearShot`) et le comportement d'avant reprend, comme dans le témoin `ligne_tir_temoin` : il tire dans la caisse, qui s'abîme, puis `Chase` ;
 // il ne reste pas figé (sa position change entre f60 et f200).
 //

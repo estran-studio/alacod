@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §135) : tireur à **ligne de tir dégagée**. Règles par priorité : `ClearShot` (rayon 120, vitesse ×1, 120 frames au plus), `Shoot`
+// C-9 (testbed, conventions §136) : tireur à **ligne de tir dégagée**. Règles par priorité : `ClearShot` (rayon 120, vitesse ×1, 120 frames au plus), `Shoot`
 // (volée `volee` de l'archer, portée 240, refroidissement de 200 frames), `Chase`. Tant qu'un couvert (`couvert`, `couvert_fragile`) coupe le segment
 // tireur → joueur, il ne tire pas : il va à la position voisine la plus proche d'où la ligne est dégagée, puis tire. Témoin sans la règle :
 // `tireur_sans_repli` (même `Shoot` et même `Chase`). Valeurs d'essai neutres. Scénarios `ligne_tir_*`.

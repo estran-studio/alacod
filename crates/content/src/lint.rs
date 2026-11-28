@@ -4014,7 +4014,7 @@ fn lint_rules(
                     }
                 }
             }
-            // C-9 (§135) : la ligne de tir se vérifie avant le tir et la poursuite ; elle doit précéder toute règle
+            // C-9 (§136) : la ligne de tir se vérifie avant le tir et la poursuite ; elle doit précéder toute règle
             // qui s'applique déjà quand elle doit prendre la main (seuls `Flee` et `TakeCover` peuvent la précéder).
             BehaviorEntry::ClearShot {
                 radius,

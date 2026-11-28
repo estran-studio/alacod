@@ -189,7 +189,7 @@ pub fn find_shelter(
     })
 }
 
-/// Nombre de distances essayées par direction pour `ClearShot` (C-9, §135) : `radius × k / CLEAR_RINGS`,
+/// Nombre de distances essayées par direction pour `ClearShot` (C-9, §136) : `radius × k / CLEAR_RINGS`,
 /// `k` de 1 à `CLEAR_RINGS`, dans chacune des huit directions de [`RING`] : 48 candidats, toujours.
 pub const CLEAR_RINGS: i32 = 6;
 
@@ -214,7 +214,7 @@ pub fn clear_with_margin(target: FixedVec2, eye: FixedVec2, covers: &[CoverBox])
 }
 
 /// Position voisine **la plus proche** d'où la ligne de tir vers `target` est dégagée (`ClearShot`, C-9,
-/// §135), ou `None`. Pure, en `Fixed` : aucun `f32`, aucun RNG.
+/// §136), ou `None`. Pure, en `Fixed` : aucun `f32`, aucun RNG.
 ///
 /// Candidats : [`CLEAR_RINGS`] distances (jusqu'à `radius`) dans les huit directions de [`RING`], en
 /// nombre fixe, ordre fixe. Un candidat est retenu si (a) il est à moins de `range` de la cible (le `Shoot`

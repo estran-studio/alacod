@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §135) : `tireur_ligne` (`ClearShot`, `Shoot`, `Chase`) placé à 176 unités à l'est du joueur 0 immobile (424, 696), un couvert **fragile**
+// C-9 (testbed, conventions §136) : `tireur_ligne` (`ClearShot`, `Shoot`, `Chase`) placé à 176 unités à l'est du joueur 0 immobile (424, 696), un couvert **fragile**
 // (`couvert_fragile`, 24 PV, caisse 20 × 20) à (540, 696) pile sur la ligne de tir. Sans la règle le tireur tirerait dans la caisse (témoin
 // `ligne_tir_temoin`) ; avec elle il **retient** son tir, se déplace jusqu'à la position voisine la plus proche d'où la ligne est dégagée, puis tire : la caisse garde ses
 // 24 PV, le joueur est touché. Un joueur : `ligne_tir_bouchee` ; deux : `ligne_tir_bouchee_deux` ; aucun point dégagé : `ligne_tir_sans_point`.

@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §135) : le point dégagé le plus proche est **dans un mur**, il est rejeté. `tireur_ligne` collé au mur nord de l'arène, en (600, 764), le joueur 0
+// C-9 (testbed, conventions §136) : le point dégagé le plus proche est **dans un mur**, il est rejeté. `tireur_ligne` collé au mur nord de l'arène, en (600, 764), le joueur 0
 // immobile en (424, 696), un `couvert_fragile` en (540, 743) sur la ligne de tir. Le côté du mur (nord) est refusé par le terrain (`line_of_sight` et `body_cells_free`) :
 // le tireur passe par le côté libre (sud), sans jamais entrer dans le mur (invariant `joueur_hors_mur` n'est pas celui des ennemis : la position est bornée par `EnemyPosition`).
 //

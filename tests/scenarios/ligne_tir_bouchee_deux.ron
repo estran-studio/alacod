@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §135) : `ligne_tir_bouchee` à **deux joueurs** immobiles (spawns 0 et 1 de l'arène : (424, 696) et (488, 696)). Le tireur vise le plus proche par le
+// C-9 (testbed, conventions §136) : `ligne_tir_bouchee` à **deux joueurs** immobiles (spawns 0 et 1 de l'arène : (424, 696) et (488, 696)). Le tireur vise le plus proche par le
 // chemin (le joueur 1) : la caisse (540, 696) coupe la ligne vers les deux ; il retient son tir, se déplace jusqu'à voir le joueur 1, puis tire. Le runner joue en synctest
 // (rollbacks compris) : le choix de la position ne dépend pas de l'ordre des entités.
 //

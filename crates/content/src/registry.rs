@@ -548,7 +548,7 @@ pub enum BehaviorEntry {
         #[schemars(extend("x-lint" = "> 0 (ou absent)"))]
         max_frames: Option<u32>,
     },
-    /// C-9 (§135) : mirroir de `behaviors::Behavior::ClearShot` (tir retenu tant qu'un couvert coupe la ligne de
+    /// C-9 (§136) : mirroir de `behaviors::Behavior::ClearShot` (tir retenu tant qu'un couvert coupe la ligne de
     /// tir ; l'ennemi se déplace vers la position voisine la plus proche d'où elle est dégagée, puis tire).
     ClearShot {
         /// Rayon de recherche de la position dégagée (unités).

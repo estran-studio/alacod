@@ -378,7 +378,7 @@ fn describe_lists_zigzag_and_return_home() {
     }
 }
 
-/// C-9 (§135) : `describe Character` liste le behavior `ClearShot` et ses options.
+/// C-9 (§136) : `describe Character` liste le behavior `ClearShot` et ses options.
 #[test]
 fn describe_lists_clear_shot() {
     let tmp = Tmp::new("describe-clear-shot");

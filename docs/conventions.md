@@ -9398,7 +9398,7 @@ Verdict de William (1837, 27 nov, point 4) : « Je ne vois pas la clé à ramass
 - **Testbed** : `cle_test` (porteur `porteur_cle`) n'a volontairement aucune entrée : marqueur de repli et avertissement du lint ; `cle_image` (porteur `porteur_cle_image`) a `key/cle_image` (`sprites/feedback/key.png`, 19×7, `display_scale: Some(2.0)`). Scénarios `cle_visible_un_joueur` (repli) et `cle_visible_deux_joueurs` (image à ×2) ; `key_single_pickup` et `key_carrier_coop` (deux joueurs, repli) ont l'invariant sans trace modifiée. Fixtures `key_visual_*` (`crates/content/tests/c_8_cle_visible_fixtures.rs`).
 - **Inchangés** : id et `GgrsNetId` (`key_<id du mort>`), portée de ramassage (20), ramassage, états d'équipe, traces.
 
-## 135. Ligne de tir dégagée : `ClearShot` (C-9, `docs/taches/rapports/c-9-ligne-de-tir.md`)
+## 136. Ligne de tir dégagée : `ClearShot` (C-9, `docs/taches/rapports/c-9-ligne-de-tir.md`)
 
 Verdict de William (1837, 28 nov, point 3, déjà dit le 23) : « ennemies tire encore derriere la roche et ce fait bloquer ». Un tireur coupé de sa cible par un décor plein (`Cover`, § 118) tirait dedans et restait sur place : le tir (`rules::behavior_select_system` → `ranged_attack`) ne teste aucune ligne, et `FlowFieldCache::line_of_sight` ne voit que les murs. Partie (A) de la proposition du 23 nov ; la partie (B) (couvert dès l'aggro) **n'est pas décidée et n'entre pas**. Contenu, noms et valeurs d'un jeu vivent dans **son** dépôt ; le testbed prouve la règle par `tireur_ligne`, `tireur_ligne_court` et `ligne_tir_*`.
 

@@ -112,7 +112,7 @@ pub const CHARGE_SPEED_MULT: i32 = 3;
 pub const RETURN_ARRIVE: i32 = 4;
 /// `Perception::Hearing` : un tireur entendu reste connu `HEARING_FRAMES` frames.
 pub const HEARING_FRAMES: u32 = 120;
-/// `ClearShot` (C-9, §135) : frames pendant lesquelles la règle se retire quand aucune position dégagée n'est
+/// `ClearShot` (C-9, §136) : frames pendant lesquelles la règle se retire quand aucune position dégagée n'est
 /// trouvée ou atteinte (le comportement d'avant reprend, puis la recherche recommence).
 pub const CLEAR_SHOT_RETRY: u32 = 30;
 
@@ -411,7 +411,7 @@ pub fn behavior_select_system(
             }
         }
 
-        // C-9 (§135) : ligne de tir dégagée (`ClearShot`). Absente de la liste : aucun calcul, aucun état.
+        // C-9 (§136) : ligne de tir dégagée (`ClearShot`). Absente de la liste : aucun calcul, aucun état.
         let clear_shot = phase_rules.iter().find_map(|rule| match rule {
             Behavior::ClearShot {
                 radius, max_frames, ..

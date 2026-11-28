@@ -130,7 +130,7 @@ pub enum Behavior {
         #[serde(default)]
         max_frames: Option<u32>,
     },
-    /// C-9 (§135) : **ligne de tir dégagée**. Tant qu'un couvert (`sim_core::cover::Cover`) coupe le segment
+    /// C-9 (§136) : **ligne de tir dégagée**. Tant qu'un couvert (`sim_core::cover::Cover`) coupe le segment
     /// tireur → cible, à portée du `Shoot` de la liste, la règle retient le tir (placée **avant** `Shoot`,
     /// elle lui passe la main seulement quand la ligne est dégagée) et l'ennemi se déplace vers la position
     /// voisine la plus proche (à moins de `radius` unités de lui) d'où la ligne est dégagée, puis tire. Aucune
@@ -243,7 +243,7 @@ pub struct SelectionContext {
     /// Un repli derrière un couvert est en cours (trajet ou attente à l'abri, X-6c, §120) : la règle
     /// `TakeCover` reste retenue.
     pub sheltering: bool,
-    /// Un repositionnement vers une ligne de tir dégagée est en cours, ou vient d'être décidé (C-9, §135) :
+    /// Un repositionnement vers une ligne de tir dégagée est en cours, ou vient d'être décidé (C-9, §136) :
     /// la règle `ClearShot` est retenue.
     pub repositioning: bool,
     /// Règle retenue à la frame précédente (hystérésis de `KeepDistance`).
@@ -719,7 +719,7 @@ mod tests {
         assert_eq!(select(&rules, &sheltering), Some(0));
     }
 
-    /// C-9 (§135) : `ClearShot` retient le tir (et la poursuite) tant qu'il se repositionne, rend la main sinon.
+    /// C-9 (§136) : `ClearShot` retient le tir (et la poursuite) tant qu'il se repositionne, rend la main sinon.
     #[test]
     fn ligne_de_tir_precede_le_tir() {
         let clear: Behavior = ron::from_str("ClearShot(radius: \"120.0\")").unwrap();

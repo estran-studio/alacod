@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §135) : `tireur_ligne` sans aucun couvert : la ligne est dégagée dès le départ, `ClearShot` n'est jamais retenu, il tire tout de suite (`Shoot`) depuis
+// C-9 (testbed, conventions §136) : `tireur_ligne` sans aucun couvert : la ligne est dégagée dès le départ, `ClearShot` n'est jamais retenu, il tire tout de suite (`Shoot`) depuis
 // son poste, comme `tireur_sans_repli`.
 //
 // À regarder : le tireur tire sans bouger de son poste.

@@ -725,7 +725,7 @@ pub enum CoverPhase {
     Hold { until: u32 },
 }
 
-/// Phase de [`Behavior::ClearShot`] (C-9, §135).
+/// Phase de [`Behavior::ClearShot`] (C-9, §136).
 #[derive(Clone, Debug, Default, Hash, PartialEq, Eq)]
 pub enum ShotPhase {
     #[default]
