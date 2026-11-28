@@ -2,7 +2,7 @@
 
 **Prêt pour la partie de William** (pas livré avant son verdict). Code testé sur ovh (cible `~/alacod-target-c8`, profil `headless`) ; la **capture de 20 à 60 s n'est pas faite** (réserve ci-dessous).
 - Jouer : `make play_scenario SCENARIO=cle_visible_deux_joueurs` (image ×2) puis `cle_visible_un_joueur` (marqueur de repli).
-- SHA : contrôle rapide découpé sur `00dab1a8` ; corrections de revue (tests de la branche image, suppression de `hide_despawned_keys`, assertion `describe`, rapport) au SHA final de la branche `wquintal/c-8-cle-visible` (journal `c-8-corrections-<sha>.log`). Le contrôle rapide complet est à rejouer sur le SHA final avec la capture.
+- SHA : contrôle rapide découpé sur `00dab1a8` ; corrections de revue (tests de la branche image, suppression de `hide_despawned_keys`, assertion `describe`, rapport) au SHA final `0f8093b7` de la branche `wquintal/c-8-cle-visible` (journal `c-8-corrections-0f8093b7.log`). Le contrôle rapide complet est à rejouer sur le SHA final avec la capture.
 
 - **Existait** : `spawn_key_pickup` (`crates/game/src/keys.rs`) ne posait aucun visuel ; aucun champ de contenu ne donnait une image à une clé au sol.
 - **Manquait** : une référence visuelle en données par id de clé d'équipe, un repli lisible, un contrôle qui échoue si une clé vivante n'a pas de visuel, le lint.
@@ -24,7 +24,7 @@
 | Traces | seules `cle_visible_un_joueur.trace` et `cle_visible_deux_joueurs.trace` sont neuves ; aucune `.trace` existante modifiée | `git status` |
 | `make check_sim_boundary` | OK : 13 crates, 2 en dette D69 | `c-8-sim-boundary.log` |
 | **Contrôle rapide découpé** sur `00dab1a8` | vert : `make format test_tools check_forbidden check_rollback_registration check_sim_boundary lint check_integration` code 0 (1519 s), `test_crates` découpé code 0 (1616 s), 62 binaires, 0 échec | `c-8-check-rapide-00dab1a8.log` |
-| Corrections de revue | voir le journal | `c-8-corrections-<sha>.log` |
+| Corrections de revue | voir le journal | `c-8-corrections-0f8093b7.log` |
 
 **Disque** : creux mesuré **40 Go libres** (début du contrôle rapide, `df` du script : 40 puis 42–45 Go ensuite) ; arrêt dur fixé à 32 Go, jamais atteint ; dérogation au seuil de 50 Go (cible chaude) acceptée par le studio.
 
