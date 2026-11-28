@@ -193,6 +193,17 @@ fn describe_lists_kinds_and_gives_the_exhaustive_schema() {
     assert!(text(&out.stderr).contains("absent de demo"));
 }
 
+/// C-8 (§134) : `describe SpriteSheet` montre le champ `display_scale` (facteur d'affichage d'une clé au sol).
+#[test]
+fn describe_sprite_sheet_shows_the_display_scale_field() {
+    let fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/key_visual_given");
+    let mut cmd = alacod();
+    cmd.arg("describe").arg(&fixture).arg("SpriteSheet");
+    let out = text(&run(cmd).stdout);
+    assert!(out.contains("display_scale"), "{out}");
+}
+
 // ---------------------------------------------------------------------------------------
 // new
 // ---------------------------------------------------------------------------------------

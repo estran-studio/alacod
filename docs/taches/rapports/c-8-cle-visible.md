@@ -1,32 +1,38 @@
 # C-8 — Clé au sol visible
 
-**Prêt pour la partie de William** (pas livré avant son verdict) — **code écrit, jamais compilé ni joué** : aucun cargo cette nuit (suite de nuit sur le VPS) ; preuves, traces neuves et capture à produire avec le feu (voir « Reste à prouver »).
-- Jouer (après le feu) : `make play_scenario SCENARIO=cle_visible_deux_joueurs` (image ×2) puis `cle_visible_un_joueur` (marqueur de repli).
-- Capture : à produire (`play_scenario --capture`, rendu hors écran sous Xvfb sur le VPS si possible).
+**Prêt pour la partie de William** (pas livré avant son verdict). Code testé sur ovh (cible `~/alacod-target-c8`, profil `headless`) ; la **capture de 20 à 60 s n'est pas faite** (réserve ci-dessous).
+- Jouer : `make play_scenario SCENARIO=cle_visible_deux_joueurs` (image ×2) puis `cle_visible_un_joueur` (marqueur de repli).
+- SHA : contrôle rapide découpé sur `00dab1a8` ; corrections de revue (tests de la branche image, suppression de `hide_despawned_keys`, assertion `describe`, rapport) au SHA final de la branche `wquintal/c-8-cle-visible` (journal `c-8-corrections-<sha>.log`). Le contrôle rapide complet est à rejouer sur le SHA final avec la capture.
 
 - **Existait** : `spawn_key_pickup` (`crates/game/src/keys.rs`) ne posait aucun visuel ; aucun champ de contenu ne donnait une image à une clé au sol.
 - **Manquait** : une référence visuelle en données par id de clé d'équipe, un repli lisible, un contrôle qui échoue si une clé vivante n'a pas de visuel, le lint.
-- **Ajouté** : entrée `key/<id>` puis `key` de `sprites.ron` + `display_scale: Some(f)` (§ 134) ; `game::key_visuals` (décision hors rendu `KeyVisual`) ; `world_sprites::attach_key_visuals` / `hide_despawned_keys` (présentation) ; marqueur par défaut ; invariant `cle_visible` ; avertissement `KeyWithoutVisual` et erreur `display_scale` ; testbed `cle_image` + 2 scénarios ; 4 fixtures de lint.
+- **Ajouté** : entrée `key/<id>` puis `key` de `sprites.ron` + `display_scale: Some(f)` (§ 134) ; `game::key_visuals` (décision hors rendu `KeyVisual`) ; `world_sprites::attach_key_visuals` (présentation) ; marqueur par défaut ; invariant `cle_visible` ; avertissement `KeyWithoutVisual` et erreur `display_scale` ; testbed `cle_image` + 2 scénarios ; 4 fixtures de lint.
 
-## Conception (écarts à noter)
+## Conception
 
-- **Fichier de données** : la table `SpriteSheet` existante (`sprites/sprites.ron`, déjà « comme les autres objets au sol », avec sa surcharge locale) plutôt qu'un nouveau kind : pas de nouveau chargeur ni de nouveau fichier de manifeste ; `alacod describe SpriteSheet` montre `display_scale` par le schéma (`SpriteSheetEntrySchema`). Le facteur multiplie l'échelle de la feuille (`SpriteSheetConfig::scale`), il ne la remplace pas.
-- **Contrôle de présentation** : l'invariant du runner (`cle_visible`) lit `KeyVisual`, la décision de présentation prise hors rendu (même régime que `ModelPlayback` et `animation_vivante`, § 122) : il est donc vrai en headless et dans toute suite, à un et à deux joueurs. Il ne voit pas le `Sprite` lui-même (absent en headless) : le dessin est couvert par les tests unitaires de `world_sprites` (marqueur, échelle) et par la capture.
-- **Disparition** : `despawn_rollback` laisse la clé désactivée jusqu'à la confirmation de sa frame ; `hide_despawned_keys` cache ses sprites enfants immédiatement (même motif que les bombes et rochers).
+- **Fichier de données** : la table `SpriteSheet` existante (`sprites/sprites.ron`, déjà « comme les autres objets au sol », avec sa surcharge locale) plutôt qu'un nouveau kind. `alacod describe SpriteSheet` montre `display_scale` par le schéma (`SpriteSheetEntrySchema`), vérifié par `describe_sprite_sheet_shows_the_display_scale_field`. Le facteur multiplie l'échelle de la feuille, il ne la remplace pas.
+- **Ce que prouve chaque contrôle** : l'invariant `cle_visible` du runner prouve la **décision** (`KeyVisual` présent sur toute `KeyPickup` vivante, vrai en headless, à un et deux joueurs, comme `animation_vivante`, § 122). Le **dessin** est prouvé par les tests `world_sprites::key_tests` (marqueur : taille × facteur, une seule fois ; image : feuille chargée → un enfant `Sprite` d'atlas à l'échelle `feuille × display_scale` ; feuille déclarée non chargée → rien tant qu'elle manque, puis l'image à son arrivée) et par la capture (à faire).
+- **Disparition à la prise** : `despawn_rollback` marque le parent **et ses enfants** `RollbackDespawned` (bevy_ggrs 0.22, `insert_recursive`) : les sprites enfants sont désactivés avec la clé. Le système `hide_despawned_keys` du premier jet était donc sans effet (revue P3.1) : supprimé, pas de code mort. À constater à la capture.
 
-## Preuves (ovh, cible `~/alacod-target-c8`, profil `headless`)
+## Preuves (ovh, `~/orca/runs/alacod/logs/`)
 
-| Preuve | Résultat | Journal (`~/orca/runs/alacod/logs/`) |
+| Preuve | Résultat | Journal |
 |---|---|---|
-| Rouge sur `65b38aaa` (invariant + scénarios, sans décision) | `cle_visible_*` : « invariant cle_visible : frame 35 … net_id 28 n'a aucun visuel » à chaque frame de la clé (un et deux joueurs) | `c-8-rouge.log` |
-| Vert sur la tête | `key_single_pickup`, `key_carrier_coop` (2 joueurs, repli, traces d'avant inchangées), `cle_visible_un_joueur` (1 joueur, repli), `cle_visible_deux_joueurs` (2 joueurs, image ×2) : 5 passés | `c-8-vert-1.log`, `c-8-bless.log`, `c-8-vert-2.log` |
+| Rouge sur `65b38aaa` (invariant + scénarios, sans décision) | `cle_visible_deux_joueurs` : « invariant cle_visible : frame 35 … net_id 28 n'a aucun visuel » à chaque frame de la clé | `c-8-rouge.log` |
+| Vert sur `2a689bde` | `key_single_pickup`, `key_carrier_coop` (2 joueurs, repli, traces d'avant inchangées), `cle_visible_un_joueur` (1 joueur, repli), `cle_visible_deux_joueurs` (2 joueurs, image ×2) : 5 passés | `c-8-vert-1.log`, `c-8-bless.log`, `c-8-vert-2.log` |
 | Familles touchées | 34 scénarios (`key_*`, `door_*`, `sortie_porte*`, `interieur_porte*`, `combat_cle*`, `combat_porte*`, `secret_wall*`, `grid_treasure_key`, `bot_isaac_key`, `cle_visible_*`) verts, aucune trace modifiée | `c-8-familles.log` |
 | Traces | seules `cle_visible_un_joueur.trace` et `cle_visible_deux_joueurs.trace` sont neuves ; aucune `.trace` existante modifiée | `git status` |
 | `make check_sim_boundary` | OK : 13 crates, 2 en dette D69 | `c-8-sim-boundary.log` |
-| Tests unitaires | `content` `c_8_cle_visible_fixtures` 4/4 ; `game` `key_visuals` et `world_sprites::key_tests` 6/6 (échelle : taille × facteur ; marqueur dessiné une seule fois) | `c-8-tests-content.log`, `c-8-tests-game.log` |
+| **Contrôle rapide découpé** sur `00dab1a8` | vert : `make format test_tools check_forbidden check_rollback_registration check_sim_boundary lint check_integration` code 0 (1519 s), `test_crates` découpé code 0 (1616 s), 62 binaires, 0 échec | `c-8-check-rapide-00dab1a8.log` |
+| Corrections de revue | voir le journal | `c-8-corrections-<sha>.log` |
 
-Réglages vérifiés au premier passage : les attentes de `cle_visible_un_joueur` (joueur 0 seul) passent telles qu'écrites.
+**Disque** : creux mesuré **40 Go libres** (début du contrôle rapide, `df` du script : 40 puis 42–45 Go ensuite) ; arrêt dur fixé à 32 Go, jamais atteint ; dérogation au seuil de 50 Go (cible chaude) acceptée par le studio.
 
-## Reste à prouver
+## Réserves
 
-Contrôle rapide découpé et capture (disque : voir le message au coordinateur).
+1. **Capture non faite** : « capture : à faire après la main du 1837 » (build release/rendu et `play_scenario --capture`, ou rendu hors écran sous Xvfb comme pour C-5) ; la capture seule montre l'image, la disparition à la prise et le marqueur à l'écran. Contrôle rapide complet à rejouer sur le SHA final avec elle.
+2. `clippy` n'est pas installé sur le toolchain actif d'ovh (nightly) : `make format` et `alacod lint` (le `lint` du Makefile) ont tourné, pas `cargo clippy -D warnings`.
+3. (P3.2) La décision du visuel est figée à la pose : un rechargement à chaud du `Registry` ne met pas à jour les clés déjà au sol (éditeur seulement).
+4. (P3.3) Deux sources pour un même fichier : le `Registry` décide (`key_visuals`), `GlobalAsset.spritesheets` dessine ; cohérent tant que `sprites.local.ron` passe par les deux (S1-8, non vérifié). Une entrée sans calque `body` est dessinée par le marqueur sans avertissement de lint.
+5. (P3.5) Le plan dit `Added<KeyPickup>` ; le code utilise `Without<KeyVisual>` (une clé recréée par un rollback est redécidée) : écart voulu, documenté § 134.
+6. Collision de numéro : C-7 porte aussi un § 134 ; le second mergé renumérote en § 135 (rapport, `CLAUDE.md` et commentaires de code `§134`).

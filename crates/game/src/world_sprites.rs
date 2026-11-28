@@ -47,13 +47,7 @@ pub struct WorldSpritePlugin;
 impl Plugin for WorldSpritePlugin {
     fn build(&self, app: &mut App) {
         // Le visuel d'une clé au sol se dessine dans `Update` d'après `key_visuals::KeyVisual` (décidé en `PreUpdate`, hors rendu).
-        app.add_systems(
-            Update,
-            (
-                attach_key_visuals,
-                hide_despawned_keys.after(attach_key_visuals),
-            ),
-        );
+        app.add_systems(Update, attach_key_visuals);
         // Le sprite d'une balle naît juste après la simulation (voir `attach_bullet_visuals`).
         app.add_systems(
             PreUpdate,
@@ -982,12 +976,11 @@ fn hide_despawned_world_sprites(
     }
 }
 
-/// Une clé d'équipe au sol (`KeyPickup`) dont le visuel est dessiné ; `children` sont ses sprites (enfants non rollback,
-/// détruits avec elle). C-8, `docs/conventions.md` § 134.
+/// Une clé d'équipe au sol (`KeyPickup`) dont le visuel est dessiné (ses sprites sont ses enfants, non rollback). Quand la clé est
+/// ramassée, `despawn_rollback` marque le parent **et ses enfants** `RollbackDespawned` (désactivés : plus ni extraits ni dessinés) :
+/// aucun système de masquage n'est nécessaire. C-8, `docs/conventions.md` § 134.
 #[derive(Component)]
-pub struct KeyDrawn {
-    children: Vec<Entity>,
-}
+pub struct KeyDrawn;
 
 /// Or du marqueur par défaut d'une clé, et son cerclage sombre (lisibles sur un sol clair comme sombre).
 const KEY_MARKER_FILL: Color = Color::srgb(0.94, 0.77, 0.19);
@@ -1033,59 +1026,34 @@ fn attach_key_visuals(
     keys: Query<(Entity, &crate::key_visuals::KeyVisual), Without<KeyDrawn>>,
 ) {
     for (entity, visual) in &keys {
-        let children = match visual.sheet.as_deref() {
+        match visual.sheet.as_deref() {
             Some(id) if table.declared(id) => {
                 let Some(sheet) = table.sheet(id) else {
                     continue;
                 };
                 let frame = table.frame(id, "Idle").unwrap_or(0);
-                vec![create_child_sprite(
+                create_child_sprite(
                     &mut commands,
                     &asset_server,
                     &mut layouts,
                     entity,
                     &scaled_sheet(sheet, visual.scale),
                     frame,
-                )]
+                );
             }
-            _ => key_marker_sprites(visual.scale)
-                .into_iter()
-                .map(|(sprite, at)| {
+            _ => {
+                for (sprite, at) in key_marker_sprites(visual.scale) {
                     let child = commands
                         .spawn((sprite, Transform::from_translation(at)))
                         .id();
                     commands.entity(entity).add_child(child);
-                    child
-                })
-                .collect(),
-        };
+                }
+            }
+        }
         // `Visibility` sur le parent : ses enfants héritent d'une visibilité propagée (la clé n'a pas de sprite à elle).
         commands
             .entity(entity)
-            .try_insert((KeyDrawn { children }, Visibility::default()));
-    }
-}
-
-/// Une clé ramassée est détruite par `despawn_rollback` : désactivée (`RollbackDespawned`) jusqu'à la confirmation de sa frame, mais
-/// ses sprites enfants resteraient affichés. Les cache tant que le parent est désactivé, les montre si un rollback le ressuscite.
-fn hide_despawned_keys(
-    gone: Query<&KeyDrawn, With<bevy_ggrs::RollbackDespawned>>,
-    alive: Query<&KeyDrawn, Without<bevy_ggrs::RollbackDespawned>>,
-    mut visibilities: Query<&mut Visibility>,
-) {
-    for drawn in &gone {
-        for child in &drawn.children {
-            if let Ok(mut visibility) = visibilities.get_mut(*child) {
-                visibility.set_if_neq(Visibility::Hidden);
-            }
-        }
-    }
-    for drawn in &alive {
-        for child in &drawn.children {
-            if let Ok(mut visibility) = visibilities.get_mut(*child) {
-                visibility.set_if_neq(Visibility::Inherited);
-            }
-        }
+            .try_insert((KeyDrawn, Visibility::default()));
     }
 }
 
@@ -1472,14 +1440,99 @@ mod key_tests {
             .id();
         app.update();
         app.update();
-        let drawn = app.world().get::<KeyDrawn>(key).expect("clé dessinée");
-        assert_eq!(drawn.children.len(), 2, "pas de doublon au second passage");
-        let fill = app.world().get::<Sprite>(drawn.children[1]).unwrap();
+        assert!(app.world().get::<KeyDrawn>(key).is_some(), "clé dessinée");
+        let children = app.world().get::<Children>(key).expect("sprites enfants");
+        assert_eq!(children.len(), 2, "pas de doublon au second passage");
+        let fill = app.world().get::<Sprite>(children[1]).unwrap();
         assert_eq!(fill.custom_size, Some(FALLBACK_SIZE * 2.0));
         assert_eq!(
-            app.world().get::<Visibility>(drawn.children[1]),
+            app.world().get::<Visibility>(children[1]),
             Some(&Visibility::Inherited)
         );
         assert!(app.world().get::<Visibility>(key).is_some());
+    }
+
+    /// Table du jeu avec l'entrée `id` (calque `body`) dont la feuille est **réservée mais pas encore chargée**.
+    fn app_with_declared_sheet(id: &str) -> (App, Handle<SpriteSheetConfig>) {
+        let mut app = app();
+        let handle = app
+            .world()
+            .resource::<Assets<SpriteSheetConfig>>()
+            .reserve_handle();
+        app.insert_resource(GlobalAsset {
+            spritesheets: [(
+                id.to_string(),
+                [("body".to_string(), handle.clone())].into_iter().collect(),
+            )]
+            .into_iter()
+            .collect(),
+            animations: Default::default(),
+            slash_effect_spritesheet: None,
+            slash_effect_animation: None,
+            character_configs: Default::default(),
+            weapons: Default::default(),
+            melee_weapons: Default::default(),
+            wave_config: None,
+            economy_config: None,
+            perks_config: None,
+            powerups_config: None,
+        });
+        (app, handle)
+    }
+
+    /// Branche image : entrée déclarée et feuille chargée : un seul enfant `Sprite` d'atlas, à l'échelle de la feuille × `display_scale`.
+    #[test]
+    fn a_declared_loaded_sheet_is_drawn_at_sheet_scale_times_display_scale() {
+        let (mut app, handle) = app_with_declared_sheet("key/cle_x");
+        app.world_mut()
+            .resource_mut::<Assets<SpriteSheetConfig>>()
+            .insert(handle.id(), sheet(1.5))
+            .unwrap();
+        let key = app
+            .world_mut()
+            .spawn(KeyVisual {
+                sheet: Some("key/cle_x".to_string()),
+                scale: 2.0,
+            })
+            .id();
+        app.update();
+        app.update();
+        assert!(app.world().get::<KeyDrawn>(key).is_some());
+        let children = app.world().get::<Children>(key).expect("image enfant");
+        assert_eq!(children.len(), 1, "une image, pas le marqueur");
+        let transform = app.world().get::<Transform>(children[0]).unwrap();
+        assert_eq!(transform.scale, Vec3::splat(3.0), "1,5 × 2");
+        let sprite = app.world().get::<Sprite>(children[0]).unwrap();
+        assert!(sprite.texture_atlas.is_some(), "image de la feuille");
+        assert!(sprite.custom_size.is_none(), "pas le marqueur");
+    }
+
+    /// Entrée déclarée dont la feuille manque encore : rien n'est dessiné (ni marqueur) tant qu'elle manque, puis l'image à son arrivée.
+    #[test]
+    fn a_declared_sheet_that_is_not_loaded_waits_then_is_drawn() {
+        let (mut app, handle) = app_with_declared_sheet("key");
+        let key = app
+            .world_mut()
+            .spawn(KeyVisual {
+                sheet: Some("key".to_string()),
+                scale: 1.0,
+            })
+            .id();
+        app.update();
+        app.update();
+        assert!(app.world().get::<KeyDrawn>(key).is_none());
+        assert!(app.world().get::<Children>(key).is_none());
+        app.world_mut()
+            .resource_mut::<Assets<SpriteSheetConfig>>()
+            .insert(handle.id(), sheet(1.0))
+            .unwrap();
+        app.update();
+        assert!(app.world().get::<KeyDrawn>(key).is_some());
+        let children = app.world().get::<Children>(key).expect("image enfant");
+        assert_eq!(children.len(), 1);
+        assert_eq!(
+            app.world().get::<Transform>(children[0]).unwrap().scale,
+            Vec3::splat(1.0)
+        );
     }
 }
