@@ -361,7 +361,7 @@ Variables d'environnement (natif) :
   (`brief`, `give`, `spawn`, `restart`, `reload`, `modifier`, `screenshot`…), `alacod new-arena` écrit l'arène vide, `alacod lint|describe|new-content|test|new` ; `alacod build --web [--serve]` construit la version web d'un jeu (M-1, `docs/conventions.md` §108) ; aucun `make` ni script requis.
   Un jeu créé par `alacod new` l'a **sans code** (`templates/starter` : profil `arene`, `main.rs` inchangé) ; preuve de bout en bout
   `make test_alacod_cli` (`new_game_opens_its_sandbox_without_any_added_code`, §88). `ALACOD_EXIT_AT_FRAME` exige `ALACOD_STATE_TRACE`.
-- `ALACOD_INPUT_DEBUG=1` (natif, C-7, `docs/conventions.md` §134) : journalise la manette (nom, mapping) et ses axes/boutons bruts ; avertit une manette muette (Parsec, Steam Input). Présentation seule.
+- `ALACOD_INPUT_DEBUG=1` (natif, C-7, `docs/conventions.md` §135) : journalise la manette (nom, mapping) et ses axes/boutons bruts ; avertit une manette muette (Parsec, Steam Input). Présentation seule.
 - `ALACOD_MUTE=1` : aucun son de feedback n'est joué (captures, `play_scenario`, suite jouée sur un poste
   de travail) ; le journal `feedback … sound` et les moments clés restent intacts. Présentation seule.
 - `ALACOD_INPUT_DELAY=<frames>` (P-1e, `docs/conventions.md` § 125) : délai d'entrée de la session GGRS, prioritaire sur tout défaut ; défauts : **0** hors ligne
@@ -521,6 +521,7 @@ ou d'un crate à l'autre, avec les traces de scénario.
       même test de segment que le behavior `TakeCover`) ; `EnemyState` (règle `TakeCover`), `EnemyPosition` couvrent les six scénarios `repli_couvert_*` (témoin `repli_couvert_temoin`).
     - C-3 décor solide (§132) : aucune attente nouvelle (`PlayerPosition`, `EnemyPosition`, `EnemyDistance`, `EntityCount(kind: Cover)` couvrent les scénarios `decor_solide_*`) ; champ de personnage `solid: true` (avec `prop: true`).
     - C-5 riposte au coup (§133) : aucune attente nouvelle (`EnemyState`, `EnemyDistance`, `EnemyPosition` couvrent les scénarios `riposte_*`) ; champ d'IA `provocation: Some(frames)` (`BehaviorRuntime::provoked`, haché seulement posé).
+    - C-8 clé au sol visible (§134) : aucune attente nouvelle (`KeyPiles`, `TeamKeys`, `Event(kind: "key_pickup")` couvrent `cle_visible_*`) ; invariant par défaut `cle_visible` (toute `KeyPickup` vivante a un `KeyVisual`) ; entrée `key/<id>` puis `key` de `sprites.ron`, champ `display_scale`.
     - X-6f changement de niveau par une porte de sortie (§128) : aucune attente nouvelle (`FloorIndex`, `MapDoor`, `TeamKeys`, `KeyPiles`, `PlayerPosition`, `PlayerDowned`, `Health`, `Ammo`, `ActiveWeapon`,
       `EntityCount`, `Event(kind: "floor" | "key_door")`, `HudText(source: "wisp")` couvrent les sept scénarios `sortie_porte_*`) ; champ de porte LDtk `exit_next_level`, champ de séquence `Floors` `exit_by_door` ;
       la relance est le test `crates/scenario/tests/floors.rs` (`la_relance_apres_la_porte_…`).

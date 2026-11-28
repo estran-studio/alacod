@@ -6,7 +6,7 @@
 
 - **Existait** : liaisons leafwing de la manette (`control.rs`), lecture dans `input_devices.rs` ; aucun journal de ce que la manette transmet.
 - **Manquait** : voir ce que le jeu reçoit, et un signal quand une manette est tenue ailleurs.
-- **Ajouté** : `character/gamepad_diagnostics.rs` (§ 134) : `ALACOD_INPUT_DEBUG=1` (connexion : nom, `fabricant:produit`, motif de GUID, source du mapping ; puis axes et boutons bruts au-delà de 0,05 de variation) ; `warn!` une fois par manette muette (1 800 frames de jeu avec un joueur local) ; `templates/starter/README.md` ; ligne `CLAUDE.md`.
+- **Ajouté** : `character/gamepad_diagnostics.rs` (§ 135) : `ALACOD_INPUT_DEBUG=1` (connexion : nom, `fabricant:produit`, motif de GUID, source du mapping ; puis axes et boutons bruts au-delà de 0,05 de variation) ; `warn!` une fois par manette muette (1 800 frames de jeu avec un joueur local) ; `templates/starter/README.md` ; ligne `CLAUDE.md`.
 
 ## Preuve (VPS ovh, journaux dans `~/orca/runs/alacod/logs/` sur ovh)
 - Tests `Pad` (`c-7-pad.log`) : muette ⇒ avertie une seule fois ; active ⇒ jamais ; sans joueur local ⇒ jamais ; motif de GUID de `045e:0b13` ⇒ `????00005e040000130b0000????0000` ; les tests de liaisons d'avant restent verts (10/10).
