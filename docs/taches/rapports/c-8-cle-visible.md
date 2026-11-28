@@ -1,8 +1,8 @@
 # C-8 — Clé au sol visible
 
-**Prêt pour la partie de William** (pas livré avant son verdict). Code testé sur ovh (cible `~/alacod-target-c8`, profil `headless`) ; la **capture de 20 à 60 s n'est pas faite** (réserve ci-dessous).
+**Prêt pour la partie de William** (pas livré avant son verdict). Code final `ceed43b2` (branche `wquintal/c-8-cle-visible`), contrôle rapide découpé **complet vert sur ce SHA** (ovh, cible froide `~/alacod-target-c8`, profil `headless`) ; captures faites.
 - Jouer : `make play_scenario SCENARIO=cle_visible_deux_joueurs` (image ×2) puis `cle_visible_un_joueur` (marqueur de repli).
-- SHA : contrôle rapide découpé sur `00dab1a8` ; corrections de revue (tests de la branche image, suppression de `hide_despawned_keys`, assertion `describe`, rapport) au SHA final `0f8093b7` de la branche `wquintal/c-8-cle-visible` (journal `c-8-corrections-0f8093b7.log`). Le contrôle rapide complet est à rejouer sur le SHA final avec la capture.
+- Captures (VPS, rendu hors écran sous Xvfb `:99`, `play_scenario --capture --every 1`, `ffmpeg -framerate 8`, 25 s chacune) : `docs/taches/rapports/preuves/c-8/cle_visible_deux_joueurs.mp4` (la clé `cle_image` : image dorée à anneau ×2 entre les joueurs dès la mort du porteur, disparue à la prise, HUD « Clés : cle_image ») et `cle_visible_un_joueur.mp4` (marqueur de repli doré, disparu à la prise, « Clés : cle_test ») ; images relues aux frames 90 (clé au sol) et 160 (après prise).
 
 - **Existait** : `spawn_key_pickup` (`crates/game/src/keys.rs`) ne posait aucun visuel ; aucun champ de contenu ne donnait une image à une clé au sol.
 - **Manquait** : une référence visuelle en données par id de clé d'équipe, un repli lisible, un contrôle qui échoue si une clé vivante n'a pas de visuel, le lint.
@@ -23,14 +23,16 @@
 | Familles touchées | 34 scénarios (`key_*`, `door_*`, `sortie_porte*`, `interieur_porte*`, `combat_cle*`, `combat_porte*`, `secret_wall*`, `grid_treasure_key`, `bot_isaac_key`, `cle_visible_*`) verts, aucune trace modifiée | `c-8-familles.log` |
 | Traces | seules `cle_visible_un_joueur.trace` et `cle_visible_deux_joueurs.trace` sont neuves ; aucune `.trace` existante modifiée | `git status` |
 | `make check_sim_boundary` | OK : 13 crates, 2 en dette D69 | `c-8-sim-boundary.log` |
-| **Contrôle rapide découpé** sur `00dab1a8` | vert : `make format test_tools check_forbidden check_rollback_registration check_sim_boundary lint check_integration` code 0 (1519 s), `test_crates` découpé code 0 (1616 s), 62 binaires, 0 échec | `c-8-check-rapide-00dab1a8.log` |
+| **Contrôle rapide découpé** sur `00dab1a8` (premier jet) | vert : `make format test_tools check_forbidden check_rollback_registration check_sim_boundary lint check_integration` code 0 (1519 s), `test_crates` découpé code 0 (1616 s), 62 binaires, 0 échec | `c-8-check-rapide-00dab1a8.log` |
+| **Contrôle rapide découpé complet sur `ceed43b2`** (SHA final, après suppression de `hide_despawned_keys`) | vert : `make` sans `test_crates` code 0 (2456 s), `test_crates` découpé code 0 (1535 s), 62 binaires, 0 échec | `c-8-check-rapide-ceed43b2.log` |
+| Capture | build `play_scenario --features render --profile headless` (36 min), deux captures, relues image par image | `c-8-capture.log`, `preuves/c-8/*.mp4` |
 | Corrections de revue | voir le journal | `c-8-corrections-0f8093b7.log` |
 
-**Disque** : creux mesuré **40 Go libres** (début du contrôle rapide, `df` du script : 40 puis 42–45 Go ensuite) ; arrêt dur fixé à 32 Go, jamais atteint ; dérogation au seuil de 50 Go (cible chaude) acceptée par le studio.
+**Disque** : premier contrôle (`00dab1a8`) : creux **40 Go libres**, 34 Go en fin de corrections ; contrôle complet `ceed43b2` à froid : départ 59 Go, creux **45–46 Go** (contrôle puis build rendu), 43 Go après les captures ; arrêt dur fixé à 32 Go, jamais atteint.
 
 ## Réserves
 
-1. **Capture non faite** : « capture : à faire après la main du 1837 » (build release/rendu et `play_scenario --capture`, ou rendu hors écran sous Xvfb comme pour C-5) ; la capture seule montre l'image, la disparition à la prise et le marqueur à l'écran. Contrôle rapide complet à rejouer sur le SHA final avec elle.
+1. Captures en profil `headless` + `render` (pas `release`), à 8 images/s ralenties ; la couleur et la netteté du jeu en fenêtre réelle restent à voir par William.
 2. `clippy` n'est pas installé sur le toolchain actif d'ovh (nightly) : `make format` et `alacod lint` (le `lint` du Makefile) ont tourné, pas `cargo clippy -D warnings`.
 3. (P3.2) La décision du visuel est figée à la pose : un rechargement à chaud du `Registry` ne met pas à jour les clés déjà au sol (éditeur seulement).
 4. (P3.3) Deux sources pour un même fichier : le `Registry` décide (`key_visuals`), `GlobalAsset.spritesheets` dessine ; cohérent tant que `sprites.local.ron` passe par les deux (S1-8, non vérifié). Une entrée sans calque `body` est dessinée par le marqueur sans avertissement de lint.
