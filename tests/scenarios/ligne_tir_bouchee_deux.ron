@@ -1,0 +1,25 @@
+// C-9 (testbed, conventions §135) : `ligne_tir_bouchee` à **deux joueurs** immobiles (spawns 0 et 1 de l'arène : (424, 696) et (488, 696)). Le tireur vise le plus proche par le
+// chemin (le joueur 1) : la caisse (540, 696) coupe la ligne vers les deux ; il retient son tir, se déplace jusqu'à voir le joueur 1, puis tire. Le runner joue en synctest
+// (rollbacks compris) : le choix de la position ne dépend pas de l'ordre des entités.
+//
+// À regarder : le tireur contourne la caisse et tire sur le joueur le plus proche ; la caisse ne perd rien.
+Scenario(
+    powerup_drop_chance_override: "0.0",
+    game: "testbed",
+    map: "testbed/arena.ldtk",
+    frames: 260,
+    characters: [
+        (character: "couvert_fragile", x: "540.0", y: "696.0", at_frame: 1),
+        (character: "tireur_ligne", x: "600.0", y: "696.0", at_frame: 1),
+    ],
+    players: [(inputs: []), (inputs: [])],
+    expect: [
+        CoverSight(entity: Placed(1), handle: 1, blocked: true, at_frame: 2),
+        EnemyState(entity: Placed(1), behavior: "ClearShot", at_frame: 10),
+        EntityHealth(net_id: 16, min: Some(24.0), max: Some(24.0), at_frame: 60),
+        CoverSight(entity: Placed(1), handle: 1, blocked: false, at_frame: 150),
+        EnemyState(entity: Placed(1), behavior: "Shoot", at_frame: 150),
+        EntityHealth(net_id: 16, min: Some(24.0), max: Some(24.0), at_frame: 259),
+        Health(handle: 1, max: Some(99.0), at_frame: 259),
+    ],
+)

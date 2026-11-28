@@ -1,0 +1,19 @@
+// C-9 (testbed, conventions §135) : `tireur_ligne` sans aucun couvert : la ligne est dégagée dès le départ, `ClearShot` n'est jamais retenu, il tire tout de suite (`Shoot`) depuis
+// son poste, comme `tireur_sans_repli`.
+//
+// À regarder : le tireur tire sans bouger de son poste.
+Scenario(
+    powerup_drop_chance_override: "0.0",
+    game: "testbed",
+    map: "testbed/arena.ldtk",
+    frames: 120,
+    characters: [
+        (character: "tireur_ligne", x: "600.0", y: "696.0", at_frame: 1),
+    ],
+    players: [(inputs: [])],
+    expect: [
+        CoverSight(entity: Placed(0), handle: 0, blocked: false, at_frame: 2),
+        EnemyState(entity: Placed(0), behavior: "Shoot", at_frame: 10),
+        EnemyPosition(entity: Placed(0), x_min: Some(596.0), x_max: Some(604.0), y_min: Some(692.0), y_max: Some(700.0), at_frame: 20),
+    ],
+)

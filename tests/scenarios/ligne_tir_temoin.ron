@@ -1,0 +1,21 @@
+// C-9 (testbed, conventions §135) : témoin de `ligne_tir_bouchee`. Même carte, mêmes positions, mais `tireur_sans_repli` (`Shoot` puis `Chase`, sans `ClearShot`) : le tireur
+// tire dans la caisse (la ligne reste coupée), qui perd des PV, et le joueur n'est pas touché. C'est le comportement d'avant le lot.
+//
+// À regarder : les flèches partent droit dans la caisse, qui s'abîme ; le tireur reste de l'autre côté.
+Scenario(
+    powerup_drop_chance_override: "0.0",
+    game: "testbed",
+    map: "testbed/arena.ldtk",
+    frames: 260,
+    characters: [
+        (character: "couvert_fragile", x: "540.0", y: "696.0", at_frame: 1),
+        (character: "tireur_sans_repli", x: "600.0", y: "696.0", at_frame: 1),
+    ],
+    players: [(inputs: [])],
+    expect: [
+        CoverSight(entity: Placed(1), handle: 0, blocked: true, at_frame: 2),
+        EnemyState(entity: Placed(1), behavior: "Shoot", at_frame: 10),
+        EntityHealth(net_id: 16, max: Some(23.0), at_frame: 100),
+        Health(handle: 0, min: Some(100.0), max: Some(100.0), at_frame: 259),
+    ],
+)
