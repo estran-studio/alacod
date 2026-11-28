@@ -262,7 +262,10 @@ pub fn find_clear_point(
                 let at = position + delta * (Fixed::from_num(step) / Fixed::from_num(steps));
                 !blocked(&body.aabb_at(at))
             });
-            if path_clear && free(position, &body_box, point) {
+            // Le segment du centre du corps ne traverse aucun couvert (en plus du corps entier, échantillonné).
+            let centre_free =
+                cutting_cover(position + body.offset, point + body.offset, covers).is_none();
+            if path_clear && centre_free && free(position, &body_box, point) {
                 valid.push((distance, point));
             }
         }
@@ -392,6 +395,31 @@ mod tests {
             |_, _, _| false,
         )
         .is_none());
+    }
+
+    /// Le plus proche point dégagé (au sud, à égalité avec le nord) est dans un mur : il est écarté, le point
+    /// du côté libre est retenu.
+    #[test]
+    fn clear_point_rejected_by_terrain_falls_to_the_free_side() {
+        let (shooter, target, cover) = blocked_setup();
+        let search = |free: &dyn Fn(FixedVec2, &Aabb, FixedVec2) -> bool| {
+            find_clear_point(
+                shooter,
+                target,
+                Fixed::from_num(120),
+                Fixed::from_num(200),
+                body(),
+                &[cover],
+                &[],
+                free,
+            )
+            .unwrap()
+        };
+        let south = search(&open);
+        assert!(south.y < Fixed::ZERO);
+        // Mur au sud : les candidats y < 0 sont refusés, le point retenu passe au nord.
+        let north = search(&|_, body_box, _| body_box.min.y > Fixed::ZERO - Fixed::from_num(10));
+        assert!(north.y > Fixed::ZERO);
     }
 
     #[test]
