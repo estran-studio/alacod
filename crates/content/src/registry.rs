@@ -548,6 +548,21 @@ pub enum BehaviorEntry {
         #[schemars(extend("x-lint" = "> 0 (ou absent)"))]
         max_frames: Option<u32>,
     },
+    /// C-9 (§135) : mirroir de `behaviors::Behavior::ClearShot` (tir retenu tant qu'un couvert coupe la ligne de
+    /// tir ; l'ennemi se déplace vers la position voisine la plus proche d'où elle est dégagée, puis tire).
+    ClearShot {
+        /// Rayon de recherche de la position dégagée (unités).
+        #[schemars(extend("x-lint" = "]0, 400]"))]
+        radius: FixedField,
+        /// Multiplicateur de la vitesse du déplacement (absent : 1).
+        #[serde(default)]
+        #[schemars(extend("x-lint" = "> 0 (ou absent)"))]
+        speed: Option<FixedField>,
+        /// Durée maximale du déplacement en frames (absent : 300).
+        #[serde(default)]
+        #[schemars(extend("x-lint" = "> 0 (ou absent)"))]
+        max_frames: Option<u32>,
+    },
 }
 
 /// X-6b : mirroir de `behaviors::Zigzag`.

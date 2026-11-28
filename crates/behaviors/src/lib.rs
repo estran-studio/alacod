@@ -130,6 +130,22 @@ pub enum Behavior {
         #[serde(default)]
         max_frames: Option<u32>,
     },
+    /// C-9 (§135) : **ligne de tir dégagée**. Tant qu'un couvert (`sim_core::cover::Cover`) coupe le segment
+    /// tireur → cible, à portée du `Shoot` de la liste, la règle retient le tir (placée **avant** `Shoot`,
+    /// elle lui passe la main seulement quand la ligne est dégagée) et l'ennemi se déplace vers la position
+    /// voisine la plus proche (à moins de `radius` unités de lui) d'où la ligne est dégagée, puis tire. Aucune
+    /// position trouvée, ou position pas atteinte en `max_frames` : la règle se retire un moment et le
+    /// comportement d'avant reprend (jamais d'arrêt sur place). Absente : rien ne change. Variante en fin d'enum.
+    ClearShot {
+        /// Rayon de recherche autour de l'ennemi (unités).
+        radius: Fixed,
+        /// Multiplicateur de la vitesse du déplacement (absent : 1).
+        #[serde(default)]
+        speed: Option<Fixed>,
+        /// Durée maximale du déplacement en frames (absent : [`RETURN_MAX_FRAMES`]).
+        #[serde(default)]
+        max_frames: Option<u32>,
+    },
 }
 
 /// Option de zigzag de `Charge` (X-6b, §119) : pendant la ruée, déviation latérale autour de
@@ -194,6 +210,7 @@ impl Behavior {
             Behavior::BlockBullets => "BlockBullets",
             Behavior::ReturnHome { .. } => "ReturnHome",
             Behavior::TakeCover { .. } => "TakeCover",
+            Behavior::ClearShot { .. } => "ClearShot",
         }
     }
 }
@@ -226,6 +243,9 @@ pub struct SelectionContext {
     /// Un repli derrière un couvert est en cours (trajet ou attente à l'abri, X-6c, §120) : la règle
     /// `TakeCover` reste retenue.
     pub sheltering: bool,
+    /// Un repositionnement vers une ligne de tir dégagée est en cours, ou vient d'être décidé (C-9, §135) :
+    /// la règle `ClearShot` est retenue.
+    pub repositioning: bool,
     /// Règle retenue à la frame précédente (hystérésis de `KeepDistance`).
     pub previous: Option<usize>,
 }
@@ -264,6 +284,7 @@ pub fn applicable(index: usize, behavior: &Behavior, ctx: &SelectionContext) -> 
         Behavior::Wander => true,
         Behavior::ReturnHome { .. } => ctx.returning,
         Behavior::TakeCover { .. } => ctx.sheltering,
+        Behavior::ClearShot { .. } => ctx.repositioning,
         // M3-T0d : comportements de familier, exécutés par M3-T6 ; jamais retenus par la sélection
         // des ennemis (un familier n'a pas d'IA de poursuite).
         Behavior::Follow { .. }
@@ -334,6 +355,7 @@ impl Plugin for BehaviorsPlugin {
                     "BlockBullets",
                     "ReturnHome",
                     "TakeCover",
+                    "ClearShot",
                 ][..],
             ),
             ("perception", &["Sight", "Hearing"][..]),
@@ -419,6 +441,7 @@ mod tests {
             charge_ready: true,
             returning: false,
             sheltering: false,
+            repositioning: false,
             previous: None,
         }
     }
@@ -694,6 +717,32 @@ mod tests {
             ..ready
         };
         assert_eq!(select(&rules, &sheltering), Some(0));
+    }
+
+    /// C-9 (§135) : `ClearShot` retient le tir (et la poursuite) tant qu'il se repositionne, rend la main sinon.
+    #[test]
+    fn ligne_de_tir_precede_le_tir() {
+        let clear: Behavior = ron::from_str("ClearShot(radius: \"120.0\")").unwrap();
+        assert!(matches!(
+            clear,
+            Behavior::ClearShot {
+                speed: None,
+                max_frames: None,
+                ..
+            }
+        ));
+        assert_eq!(clear.name(), "ClearShot");
+        let rules = vec![clear, shoot(), chase()];
+        let ready = SelectionContext {
+            shoot_ready: true,
+            ..ctx()
+        };
+        assert_eq!(select(&rules, &ready), Some(1));
+        let repositioning = SelectionContext {
+            repositioning: true,
+            ..ready
+        };
+        assert_eq!(select(&rules, &repositioning), Some(0));
     }
 
     #[test]

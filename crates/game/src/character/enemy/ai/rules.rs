@@ -29,10 +29,12 @@ use utils::{frame::FrameCount, net_id::GgrsNetId, order_iter, order_mut_iter};
 
 use super::{
     navigation::{AgentBody, FlowFieldCache, NavKey},
-    shelter::{find_shelter, Body, CoverBox},
+    shelter::{
+        clear_with_margin, cutting_cover, find_clear_point, find_shelter, Body, CoverBox,
+    },
     state::{
         BehaviorRuntime, ChargePhase, CoverPhase, EnemyAiConfig, EnemyBehaviors, EnemyTarget,
-        MonsterState, RangedAttackState, ReturnPhase, TargetType,
+        MonsterState, RangedAttackState, ReturnPhase, ShotPhase, TargetType,
     },
 };
 use crate::{
@@ -110,6 +112,32 @@ pub const CHARGE_SPEED_MULT: i32 = 3;
 pub const RETURN_ARRIVE: i32 = 4;
 /// `Perception::Hearing` : un tireur entendu reste connu `HEARING_FRAMES` frames.
 pub const HEARING_FRAMES: u32 = 120;
+/// `ClearShot` (C-9, §135) : frames pendant lesquelles la règle se retire quand aucune position dégagée n'est
+/// trouvée ou atteinte (le comportement d'avant reprend, puis la recherche recommence).
+pub const CLEAR_SHOT_RETRY: u32 = 30;
+
+/// Corps d'un ennemi : demi-étendues et décalage de son collider (par défaut 20 × 20).
+fn shooter_body(collider: Option<&Collider>) -> Body {
+    collider.map_or(
+        Body {
+            half: fixed_math::FixedVec2::new(fixed_math::new(10.0), fixed_math::new(10.0)),
+            offset: fixed_math::FixedVec2::ZERO,
+        },
+        |collider| {
+            let aabb = collider_aabb(&fixed_math::FixedVec3::ZERO, collider);
+            Body {
+                half: fixed_math::FixedVec2::new(
+                    (aabb.max.x - aabb.min.x) * fixed_math::FIXED_HALF,
+                    (aabb.max.y - aabb.min.y) * fixed_math::FIXED_HALF,
+                ),
+                offset: fixed_math::FixedVec2::new(
+                    (aabb.max.x + aabb.min.x) * fixed_math::FIXED_HALF,
+                    (aabb.max.y + aabb.min.y) * fixed_math::FIXED_HALF,
+                ),
+            }
+        },
+    )
+}
 
 /// Règle retenue d'un ennemi, nom de variante (attente `EnemyState`) : celle de
 /// [`BehaviorRuntime`] s'il en porte une, sinon dérivée de l'état des règles d'origine
@@ -186,10 +214,21 @@ pub fn behavior_select_system(
     // X-6c : couverts (`TakeCover`) et terrain (murs) pour le trajet vers le point abrité.
     cover_query: Query<(&GgrsNetId, &fixed_math::FixedTransform3D, &Collider), With<Cover>>,
     flow_field_cache: Res<FlowFieldCache>,
+    // C-9 : décors solides, obstacles du trajet de `ClearShot` (comme pour `move_enemies`).
+    solid_query: Query<
+        (&GgrsNetId, &fixed_math::FixedTransform3D, &Collider),
+        (
+            With<sim_core::cover::SolidBody>,
+            Without<Enemy>,
+            Without<Player>,
+        ),
+    >,
 ) {
     let now = frame.frame;
     // Boîtes des couverts, rassemblées au premier besoin (aucun coût sans `TakeCover`).
     let mut cover_boxes: Option<Vec<CoverBox>> = None;
+    // Décors solides, rassemblés au premier besoin de `ClearShot`.
+    let mut solid_boxes: Option<Vec<combat::grid::Aabb>> = None;
     for (
         net_id,
         transform,
@@ -341,29 +380,7 @@ pub fn behavior_select_system(
                             })
                             .collect()
                     });
-                    // Corps du tireur : demi-étendues et décalage de son collider (par défaut 20 × 20).
-                    let shape = body.map_or(
-                        Body {
-                            half: fixed_math::FixedVec2::new(
-                                fixed_math::new(10.0),
-                                fixed_math::new(10.0),
-                            ),
-                            offset: fixed_math::FixedVec2::ZERO,
-                        },
-                        |collider| {
-                            let aabb = collider_aabb(&fixed_math::FixedVec3::ZERO, collider);
-                            Body {
-                                half: fixed_math::FixedVec2::new(
-                                    (aabb.max.x - aabb.min.x) * fixed_math::FIXED_HALF,
-                                    (aabb.max.y - aabb.min.y) * fixed_math::FIXED_HALF,
-                                ),
-                                offset: fixed_math::FixedVec2::new(
-                                    (aabb.max.x + aabb.min.x) * fixed_math::FIXED_HALF,
-                                    (aabb.max.y + aabb.min.y) * fixed_math::FIXED_HALF,
-                                ),
-                            }
-                        },
-                    );
+                    let shape = shooter_body(body);
                     let shelter = find_shelter(
                         position,
                         *target_pos,
@@ -393,6 +410,118 @@ pub fn behavior_select_system(
                 }
             }
         }
+
+        // C-9 (§135) : ligne de tir dégagée (`ClearShot`). Absente de la liste : aucun calcul, aucun état.
+        let clear_shot = phase_rules.iter().find_map(|rule| match rule {
+            Behavior::ClearShot {
+                radius, max_frames, ..
+            } => Some((*radius, max_frames.unwrap_or(RETURN_MAX_FRAMES))),
+            _ => None,
+        });
+        let shoot_range = phase_rules.iter().find_map(|rule| match rule {
+            Behavior::Shoot { range, .. } => Some(*range),
+            _ => None,
+        });
+        if let Some((radius, max_frames)) = clear_shot {
+            // Une règle plus prioritaire a pris la main : le déplacement est abandonné.
+            if matches!(runtime.shot, ShotPhase::Moving { .. })
+                && !matches!(previous_rule, Some(Behavior::ClearShot { .. }))
+            {
+                runtime.shot = ShotPhase::Idle;
+            }
+            if let Some((_, target_pos)) = player_target.as_ref().filter(|_| !incapacitated) {
+                let boxes = cover_boxes.get_or_insert_with(|| {
+                    order_iter!(cover_query)
+                        .into_iter()
+                        .map(|(cover_id, cover_transform, cover_collider)| CoverBox {
+                            net_id: cover_id.0,
+                            aabb: collider_aabb(&cover_transform.translation, cover_collider),
+                        })
+                        .collect()
+                });
+                let shape = shooter_body(body);
+                // Centre du corps : là où les balles frappent, comme `CoverSight` et `TakeCover`.
+                let eye = position + shape.offset;
+                match runtime.shot.clone() {
+                    ShotPhase::Moving { until, point } => {
+                        let arrived = position
+                            .distance(&fixed_math::FixedVec2::new(point.0, point.1))
+                            < fixed_math::Fixed::from_num(RETURN_ARRIVE);
+                        if arrived || clear_with_margin(*target_pos, eye, boxes) {
+                            runtime.shot = ShotPhase::Idle;
+                            info!(
+                                "ggrs{{f={} clear_shot net_id={} phase=done arrived={}}}",
+                                now, net_id, arrived
+                            );
+                        } else if now >= until {
+                            runtime.shot = ShotPhase::Retry {
+                                until: now.saturating_add(CLEAR_SHOT_RETRY),
+                            };
+                            info!("ggrs{{f={} clear_shot net_id={} phase=timeout}}", now, net_id);
+                        }
+                    }
+                    ShotPhase::Retry { until } => {
+                        if now >= until {
+                            runtime.shot = ShotPhase::Idle;
+                        }
+                    }
+                    ShotPhase::Idle => {}
+                }
+                if runtime.shot == ShotPhase::Idle
+                    && !shooting
+                    && shoot_range
+                        .zip(target_distance)
+                        .is_some_and(|(range, distance)| distance < range)
+                    && cutting_cover(*target_pos, eye, boxes).is_some()
+                {
+                    let solids = solid_boxes.get_or_insert_with(|| {
+                        order_iter!(solid_query)
+                            .into_iter()
+                            .map(|(_, solid_transform, solid_collider)| {
+                                collider_aabb(&solid_transform.translation, solid_collider)
+                            })
+                            .collect()
+                    });
+                    let found = find_clear_point(
+                        position,
+                        *target_pos,
+                        radius,
+                        shoot_range.unwrap_or(fixed_math::FIXED_ZERO),
+                        shape,
+                        boxes,
+                        solids,
+                        |from, body_box, point| {
+                            flow_field_cache.line_of_sight(from, point)
+                                && body_cells_free(&flow_field_cache, body_box)
+                        },
+                    );
+                    if let Some(point) = found {
+                        runtime.shot = ShotPhase::Moving {
+                            until: now.saturating_add(max_frames),
+                            point: (point.x, point.y),
+                        };
+                        info!(
+                            "ggrs{{f={} clear_shot net_id={} phase=move point=({},{})}}",
+                            now,
+                            net_id,
+                            point.x.to_num::<i32>(),
+                            point.y.to_num::<i32>()
+                        );
+                    } else {
+                        runtime.shot = ShotPhase::Retry {
+                            until: now.saturating_add(CLEAR_SHOT_RETRY),
+                        };
+                        info!("ggrs{{f={} clear_shot net_id={} phase=none}}", now, net_id);
+                    }
+                }
+            } else if matches!(runtime.shot, ShotPhase::Moving { .. }) {
+                // Cible perdue ou ennemi incapable d'agir : plus de déplacement.
+                runtime.shot = ShotPhase::Idle;
+            }
+        } else if runtime.shot != ShotPhase::Idle {
+            // Phase de boss sans `ClearShot` : l'état d'une phase précédente est lâché.
+            runtime.shot = ShotPhase::Idle;
+        }
         let ctx = SelectionContext {
             target_distance,
             sight: ai_config.aggro_range,
@@ -411,6 +540,7 @@ pub fn behavior_select_system(
             charge_ready: now >= runtime.charge_ready_at,
             returning: runtime.returning != ReturnPhase::Idle,
             sheltering: runtime.cover != CoverPhase::Idle,
+            repositioning: matches!(runtime.shot, ShotPhase::Moving { .. }),
             previous: runtime.selected.map(|index| index as usize),
         };
         let selected = if incapacitated {
@@ -713,6 +843,20 @@ pub fn behavior_motion(
             }
             _ => still(),
         }),
+        // C-9 : trajet droit vers la position choisie au déclenchement, d'où la ligne de tir est dégagée.
+        Behavior::ClearShot { speed, .. } => Some(match &runtime.shot {
+            ShotPhase::Moving { point, .. }
+                if position.distance(&fixed_math::FixedVec2::new(point.0, point.1))
+                    >= fixed_math::Fixed::from_num(RETURN_ARRIVE) =>
+            {
+                BehaviorMotion {
+                    direction: (fixed_math::FixedVec2::new(point.0, point.1) - position)
+                        .normalize_or_zero(),
+                    speed_mult: speed.unwrap_or(fixed_math::FIXED_ONE),
+                }
+            }
+            _ => still(),
+        }),
         _ => None,
     }
 }
@@ -882,7 +1026,9 @@ pub fn behavior_extra(
         }
         // `TakeCover` : il garde la cible en face pendant le trajet et à l'abri ; pas d'évasion par le
         // champ de flux (qui le ramènerait vers le joueur).
-        Behavior::ReturnHome { .. } | Behavior::TakeCover { .. } => Some(MotionExtra {
+        Behavior::ReturnHome { .. }
+        | Behavior::TakeCover { .. }
+        | Behavior::ClearShot { .. } => Some(MotionExtra {
             drift: fixed_math::FixedVec2::ZERO,
             face: target.map(|target| target - position),
             homing: true,

@@ -189,6 +189,93 @@ pub fn find_shelter(
     })
 }
 
+/// Nombre de distances essayées par direction pour `ClearShot` (C-9, §135) : `radius × k / CLEAR_RINGS`,
+/// `k` de 1 à `CLEAR_RINGS`, dans chacune des huit directions de [`RING`] : 48 candidats, toujours.
+pub const CLEAR_RINGS: i32 = 6;
+
+/// Pas (unités) de l'échantillonnage du trajet : moins que la moitié du plus petit corps courant (20),
+/// aucun couvert fin ne passe entre deux échantillons.
+const PATH_STEP: i32 = 4;
+
+/// La ligne de tir de `eye` vers `target` est dégagée **avec marge** : aucun couvert ne coupe le segment, et
+/// aucun ne le coupe non plus si le tireur s'arrête à `RETURN_ARRIVE` du point (sur un des deux axes, la
+/// tolérance d'arrivée de `rules`) ; même marge que la mise à l'abri de [`find_shelter`], en sens inverse.
+pub fn clear_with_margin(target: FixedVec2, eye: FixedVec2, covers: &[CoverBox]) -> bool {
+    let slack = Fixed::from_num(super::rules::RETURN_ARRIVE);
+    [
+        (Fixed::ZERO, Fixed::ZERO),
+        (slack, Fixed::ZERO),
+        (Fixed::ZERO - slack, Fixed::ZERO),
+        (Fixed::ZERO, slack),
+        (Fixed::ZERO, Fixed::ZERO - slack),
+    ]
+    .into_iter()
+    .all(|(dx, dy)| cutting_cover(target, eye + FixedVec2::new(dx, dy), covers).is_none())
+}
+
+/// Position voisine **la plus proche** d'où la ligne de tir vers `target` est dégagée (`ClearShot`, C-9,
+/// §135), ou `None`. Pure, en `Fixed` : aucun `f32`, aucun RNG.
+///
+/// Candidats : [`CLEAR_RINGS`] distances (jusqu'à `radius`) dans les huit directions de [`RING`], en
+/// nombre fixe, ordre fixe. Un candidat est retenu si (a) il est à moins de `range` de la cible (le `Shoot`
+/// de la liste y est applicable), (b) la ligne de tir centre du corps → cible est dégagée avec marge
+/// ([`clear_with_margin`]), (c) le corps d'arrivée ne chevauche ni couvert ni `solids`, (d) le trajet droit
+/// (échantillonné tous les [`PATH_STEP`] unités, le corps entier) n'en traverse aucun, (e) `free(position,
+/// corps, point)` : le terrain est libre. Le plus proche l'emporte ; à égalité (à un seizième d'unité près,
+/// comme [`find_shelter`]) le plus petit `x`, puis le plus petit `y` : le résultat ne dépend pas de l'ordre
+/// des candidats ni de celui de `covers` (la clé `GgrsNetId` du tireur, constante dans un appel, ne départage rien).
+#[allow(clippy::too_many_arguments)]
+pub fn find_clear_point(
+    position: FixedVec2,
+    target: FixedVec2,
+    radius: Fixed,
+    range: Fixed,
+    body: Body,
+    covers: &[CoverBox],
+    solids: &[Aabb],
+    free: impl Fn(FixedVec2, &Aabb, FixedVec2) -> bool,
+) -> Option<FixedVec2> {
+    let blocked = |aabb: &Aabb| {
+        covers.iter().any(|cover| boxes_overlap(aabb, &cover.aabb))
+            || solids.iter().any(|solid| boxes_overlap(aabb, solid))
+    };
+    let mut valid: Vec<(Fixed, FixedVec2)> = Vec::new();
+    for ring in 1..=CLEAR_RINGS {
+        let reach = radius * (Fixed::from_num(ring) / Fixed::from_num(CLEAR_RINGS));
+        for (sx, sy) in RING {
+            let direction =
+                FixedVec2::new(Fixed::from_num(sx), Fixed::from_num(sy)).normalize_or_zero();
+            let point = position + direction * reach;
+            if target.distance(&point) >= range
+                || !clear_with_margin(target, point + body.offset, covers)
+            {
+                continue;
+            }
+            let body_box = body.aabb_at(point);
+            if blocked(&body_box) {
+                continue;
+            }
+            let distance = position.distance(&point);
+            let steps = distance.to_num::<i32>() / PATH_STEP + 1;
+            let delta = point - position;
+            let path_clear = (1..steps).all(|step| {
+                let at = position + delta * (Fixed::from_num(step) / Fixed::from_num(steps));
+                !blocked(&body.aabb_at(at))
+            });
+            if path_clear && free(position, &body_box, point) {
+                valid.push((distance, point));
+            }
+        }
+    }
+    let nearest = valid.iter().map(|(distance, _)| *distance).min()?;
+    valid
+        .into_iter()
+        .filter(|(distance, _)| *distance <= nearest + DISTANCE_TOLERANCE)
+        .map(|(_, point)| (point.x, point.y))
+        .min()
+        .map(|(x, y)| FixedVec2::new(x, y))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -217,6 +304,94 @@ mod tests {
             half: v(10.0, 10.0),
             offset: v(0.0, 0.0),
         }
+    }
+
+    /// C-9 : tireur à l'est d'un couvert, joueur à l'ouest, ligne coupée en plein centre.
+    fn blocked_setup() -> (FixedVec2, FixedVec2, CoverBox) {
+        (v(140.0, 0.0), v(0.0, 0.0), crate_at(7, 100.0, 0.0))
+    }
+
+    #[test]
+    fn clear_point_gives_a_clear_line_nearby() {
+        let (shooter, target, cover) = blocked_setup();
+        assert!(cutting_cover(target, shooter, &[cover]).is_some());
+        let point = find_clear_point(
+            shooter,
+            target,
+            Fixed::from_num(120),
+            Fixed::from_num(200),
+            body(),
+            &[cover],
+            &[],
+            open,
+        )
+        .unwrap();
+        assert!(clear_with_margin(target, point, &[cover]));
+        assert!(!segment_touches_box(shooter, point, &cover.aabb));
+        assert!(point.distance(&shooter) <= Fixed::from_num(120));
+        assert!(target.distance(&point) < Fixed::from_num(200));
+        // Le plus proche : plus près que la dernière distance essayée.
+        assert!(point.distance(&shooter) < Fixed::from_num(120));
+    }
+
+    #[test]
+    fn clear_point_does_not_depend_on_cover_order() {
+        let (shooter, target, cover) = blocked_setup();
+        let other = crate_at(3, 100.0, 24.0);
+        let search = |covers: &[CoverBox]| {
+            find_clear_point(
+                shooter,
+                target,
+                Fixed::from_num(120),
+                Fixed::from_num(200),
+                body(),
+                covers,
+                &[],
+                open,
+            )
+        };
+        let forward = search(&[cover, other]);
+        assert!(forward.is_some());
+        assert_eq!(forward, search(&[other, cover]));
+    }
+
+    #[test]
+    fn no_clear_point_when_out_of_reach_range_or_blocked() {
+        let (shooter, target, cover) = blocked_setup();
+        let search = |radius: f32, range: f32, solids: &[Aabb]| {
+            find_clear_point(
+                shooter,
+                target,
+                Fixed::from_num(radius),
+                Fixed::from_num(range),
+                body(),
+                &[cover],
+                solids,
+                open,
+            )
+        };
+        // Rayon trop court pour sortir de l'ombre du couvert.
+        assert!(search(4.0, 200.0, &[]).is_none());
+        // Les positions à portée de tir de la cible sont derrière le couvert : trajet coupé.
+        assert!(search(120.0, 60.0, &[]).is_none());
+        // Un décor plein de part et d'autre : plus aucun trajet ni point libre.
+        let wall = |y: f32| Aabb {
+            min: v(60.0, y - 6.0),
+            max: v(200.0, y + 6.0),
+        };
+        assert!(search(120.0, 200.0, &[wall(30.0), wall(-30.0)]).is_none());
+        // Le terrain refuse tout : aucun point non plus.
+        assert!(find_clear_point(
+            shooter,
+            target,
+            Fixed::from_num(120),
+            Fixed::from_num(200),
+            body(),
+            &[cover],
+            &[],
+            |_, _, _| false,
+        )
+        .is_none());
     }
 
     #[test]

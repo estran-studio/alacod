@@ -4014,6 +4014,70 @@ fn lint_rules(
                     }
                 }
             }
+            // C-9 (§135) : la ligne de tir se vérifie avant le tir et la poursuite ; elle doit précéder toute règle
+            // qui s'applique déjà quand elle doit prendre la main (seuls `Flee` et `TakeCover` peuvent la précéder).
+            BehaviorEntry::ClearShot {
+                radius,
+                speed,
+                max_frames,
+            } => {
+                if radius.get() <= Fixed::ZERO || radius.get() > Fixed::from_num(400) {
+                    push(
+                        LintErrorKind::OutOfRange,
+                        format!(
+                            "behaviors : ClearShot : radius = {} : doit être dans ]0, 400]",
+                            radius.get()
+                        ),
+                    );
+                }
+                if speed.is_some_and(|speed| speed.get() <= Fixed::ZERO) {
+                    push(
+                        LintErrorKind::OutOfRange,
+                        "behaviors : ClearShot : speed doit être > 0 (ou absent)".to_string(),
+                    );
+                }
+                if *max_frames == Some(0) {
+                    push(
+                        LintErrorKind::OutOfRange,
+                        "behaviors : ClearShot : max_frames = 0 : doit être > 0 (ou absent)"
+                            .to_string(),
+                    );
+                }
+                if !rules
+                    .iter()
+                    .any(|rule| matches!(rule, BehaviorEntry::Shoot { .. }))
+                {
+                    push(
+                        LintErrorKind::OutOfRange,
+                        "behaviors : ClearShot sans Shoot dans la même liste : il n'a rien à retenir"
+                            .to_string(),
+                    );
+                }
+                if let Some(first) = rules
+                    .iter()
+                    .position(|rule| matches!(rule, BehaviorEntry::ClearShot { .. }))
+                {
+                    let before: Vec<String> = rules[..first]
+                        .iter()
+                        .filter(|rule| {
+                            !matches!(rule, BehaviorEntry::Flee | BehaviorEntry::TakeCover { .. })
+                        })
+                        .map(|rule| {
+                            let text = format!("{rule:?}");
+                            text.split(['(', ' ', '{']).next().unwrap_or("").to_string()
+                        })
+                        .collect();
+                    if !before.is_empty() {
+                        push(
+                            LintErrorKind::OutOfRange,
+                            format!(
+                                "behaviors : ClearShot après {} : une règle qui le précède et s'applique le prive du tir retenu ; le placer avant Shoot et Chase (seuls Flee et TakeCover peuvent le précéder)",
+                                before.join(", ")
+                            ),
+                        );
+                    }
+                }
+            }
             BehaviorEntry::Strafe | BehaviorEntry::Flee | BehaviorEntry::Wander => {}
             // Rayon, ouverture, période : voir `lint_formation` (qui voit aussi le reste de la
             // liste et l'escouade).

@@ -677,6 +677,7 @@ impl EnemyBehaviors {
                         | Behavior::Formation { .. }
                         | Behavior::ReturnHome { .. }
                         | Behavior::TakeCover { .. }
+                        | Behavior::ClearShot { .. }
                 )
             })
     }
@@ -724,6 +725,21 @@ pub enum CoverPhase {
     Hold { until: u32 },
 }
 
+/// Phase de [`Behavior::ClearShot`] (C-9, §135).
+#[derive(Clone, Debug, Default, Hash, PartialEq, Eq)]
+pub enum ShotPhase {
+    #[default]
+    Idle,
+    /// Va à la position `point` d'où la ligne de tir est dégagée ; au plus jusqu'à la frame `until` (exclue).
+    Moving {
+        until: u32,
+        point: (fixed_math::Fixed, fixed_math::Fixed),
+    },
+    /// Aucune position trouvée (ou non atteinte à temps) : la règle se retire jusqu'à la frame `until`
+    /// (exclue), le comportement d'avant reprend.
+    Retry { until: u32 },
+}
+
 /// T1.4 : état rollback des behaviors nouveaux (`KeepDistance`, `Strafe`, `Charge`, `Flee`,
 /// `Wander`, `ReturnHome`), posé **seulement** sur les ennemis qui en listent un
 /// ([`EnemyBehaviors::needs_runtime`]) ; checksum neutre (aucun ennemi existant n'en porte).
@@ -768,6 +784,8 @@ pub struct BehaviorRuntime {
     /// lit sur ce front descendant, jamais sur `ready_at` : `first_wait`, recul de coup et attente
     /// tirée de `ranged_cycle` le repoussent sans qu'aucune salve ne finisse).
     pub cover_shooting: bool,
+    /// C-9 : repositionnement vers une ligne de tir dégagée (`ClearShot`).
+    pub shot: ShotPhase,
 }
 
 impl BehaviorRuntime {
@@ -779,6 +797,11 @@ impl BehaviorRuntime {
     /// Champs de X-6c actifs : seuls eux entrent dans `Hash` et `Debug`.
     fn cover_active(&self) -> bool {
         self.cover != CoverPhase::Idle || self.cover_pending || self.cover_shooting
+    }
+
+    /// Champ de C-9 actif : seul lui entre dans `Hash` et `Debug`.
+    fn shot_active(&self) -> bool {
+        self.shot != ShotPhase::Idle
     }
 
     /// C-5 (§133) : le joueur dont le coup provoque encore l'ennemi à la frame `now` (échéance exclue).
@@ -814,6 +837,9 @@ impl std::hash::Hash for BehaviorRuntime {
             self.cover_pending.hash(state);
             self.cover_shooting.hash(state);
         }
+        if self.shot_active() {
+            self.shot.hash(state);
+        }
         // C-5 : haché seulement tant qu'une provocation est posée (un ennemi jamais touché garde son hash).
         if let Some(provoked) = &self.provoked {
             provoked.hash(state);
@@ -843,6 +869,9 @@ impl std::fmt::Debug for BehaviorRuntime {
             dump.field("cover", &self.cover)
                 .field("cover_pending", &self.cover_pending)
                 .field("cover_shooting", &self.cover_shooting);
+        }
+        if self.shot_active() {
+            dump.field("shot", &self.shot);
         }
         if self.provoked.is_some() {
             dump.field("provoked", &self.provoked);

@@ -378,6 +378,19 @@ fn describe_lists_zigzag_and_return_home() {
     }
 }
 
+/// C-9 (§135) : `describe Character` liste le behavior `ClearShot` et ses options.
+#[test]
+fn describe_lists_clear_shot() {
+    let tmp = Tmp::new("describe-clear-shot");
+    let game = game_with_content(&tmp);
+    let mut cmd = alacod();
+    cmd.current_dir(&game).args(["describe", "Character"]);
+    let schema = text(&run(cmd).stdout);
+    for word in ["ClearShot", "radius", "max_frames"] {
+        assert!(schema.contains(word), "{word} absent : {schema}");
+    }
+}
+
 /// X-6c (§120) : `describe Character` liste le behavior `TakeCover` et ses options.
 #[test]
 fn describe_lists_take_cover() {

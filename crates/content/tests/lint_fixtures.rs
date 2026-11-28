@@ -1487,6 +1487,21 @@ fn behavior_take_cover_fixture_reports_trigger_order_and_bounds() {
     );
 }
 
+/// C-9 (§135) : `ClearShot` sans `Shoot`, derrière `Chase`, rayon, vitesse et durée nuls.
+#[test]
+fn behavior_clear_shot_fixture_reports_trigger_order_and_bounds() {
+    let (_, _, errors) = load_and_lint(&fixture_dir("behavior_clear_shot")).unwrap();
+    assert_has_error(&errors, LintErrorKind::OutOfRange, "ClearShot sans Shoot");
+    assert_has_error(&errors, LintErrorKind::OutOfRange, "ClearShot après Chase");
+    assert_has_error(&errors, LintErrorKind::OutOfRange, "ClearShot : radius");
+    assert_has_error(&errors, LintErrorKind::OutOfRange, "ClearShot : speed");
+    assert_has_error(
+        &errors,
+        LintErrorKind::OutOfRange,
+        "ClearShot : max_frames = 0",
+    );
+}
+
 #[test]
 fn behavior_unknown_profile_fixture_reports_chase_profile() {
     let (_, _, errors) = load_and_lint(&fixture_dir("behavior_unknown_profile")).unwrap();
