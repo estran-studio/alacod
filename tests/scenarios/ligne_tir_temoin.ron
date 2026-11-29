@@ -1,4 +1,4 @@
-// C-9 (testbed, conventions §136) : témoin de `ligne_tir_bouchee`. Même carte, mêmes positions, mais `tireur_sans_repli` (`Shoot` puis `Chase`, sans `ClearShot`) : le tireur
+// C-9 (testbed, conventions §136) : témoin de `ligne_tir_bouchee`. Même carte, mêmes positions, mais `tireur_ligne_temoin` (`Shoot` puis `Chase`, sans `ClearShot`, même flèche visée) : le tireur
 // tire dans la caisse (la ligne reste coupée), qui perd des PV, et le joueur n'est pas touché. C'est le comportement d'avant le lot.
 //
 // À regarder : les flèches partent droit dans la caisse, qui s'abîme ; le tireur reste de l'autre côté.
@@ -8,14 +8,15 @@ Scenario(
     map: "testbed/arena.ldtk",
     frames: 260,
     characters: [
-        (character: "couvert_fragile", x: "540.0", y: "696.0", at_frame: 1),
-        (character: "tireur_sans_repli", x: "600.0", y: "696.0", at_frame: 1),
+        (character: "decor_solide_fragile", x: "540.0", y: "696.0", at_frame: 1),
+        (character: "tireur_ligne_temoin", x: "600.0", y: "696.0", at_frame: 1),
     ],
     players: [(inputs: [])],
     expect: [
         CoverSight(entity: Placed(1), handle: 0, blocked: true, at_frame: 2),
         EnemyState(entity: Placed(1), behavior: "Shoot", at_frame: 10),
-        EntityHealth(net_id: 16, max: Some(23.0), at_frame: 100),
+        EntityHealth(net_id: 32, max: Some(23.0), at_frame: 100),
+        EntityHealth(net_id: 32, min: Some(19.0), max: Some(19.0), at_frame: 259),
         Health(handle: 0, min: Some(100.0), max: Some(100.0), at_frame: 259),
     ],
 )

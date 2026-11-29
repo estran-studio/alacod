@@ -1,5 +1,5 @@
 // C-9 (testbed, conventions §136) : `tireur_ligne` (`ClearShot`, `Shoot`, `Chase`) placé à 176 unités à l'est du joueur 0 immobile (424, 696), un couvert **fragile**
-// (`couvert_fragile`, 24 PV, caisse 20 × 20) à (540, 696) pile sur la ligne de tir. Sans la règle le tireur tirerait dans la caisse (témoin
+// (`decor_solide_fragile`, 24 PV, caisse 20 × 20, `solid: true` : bloque aussi les corps) à (540, 696) pile sur la ligne de tir. Sans la règle le tireur tirerait dans la caisse (témoin
 // `ligne_tir_temoin`) ; avec elle il **retient** son tir, se déplace jusqu'à la position voisine la plus proche d'où la ligne est dégagée, puis tire : la caisse garde ses
 // 24 PV, le joueur est touché. Un joueur : `ligne_tir_bouchee` ; deux : `ligne_tir_bouchee_deux` ; aucun point dégagé : `ligne_tir_sans_point`.
 //
@@ -10,19 +10,21 @@ Scenario(
     map: "testbed/arena.ldtk",
     frames: 260,
     characters: [
-        (character: "couvert_fragile", x: "540.0", y: "696.0", at_frame: 1),
+        (character: "decor_solide_fragile", x: "540.0", y: "696.0", at_frame: 1),
         (character: "tireur_ligne", x: "600.0", y: "696.0", at_frame: 1),
     ],
     players: [(inputs: [])],
     expect: [
-        // Ligne coupée au départ : il ne tire pas, il se repositionne.
+        // Ligne coupée au départ : il ne tire pas, il se repositionne (règle `ClearShot`).
         CoverSight(entity: Placed(1), handle: 0, blocked: true, at_frame: 2),
         EnemyState(entity: Placed(1), behavior: "ClearShot", at_frame: 10),
-        EntityHealth(net_id: 16, min: Some(24.0), max: Some(24.0), at_frame: 60),
-        // En position : la ligne est dégagée, il tire ; la caisse n'a rien reçu, le joueur oui.
+        EnemyState(entity: Placed(1), behavior: "ClearShot", at_frame: 30),
+        // Dès f19 la ligne est dégagée (marge comprise) ; il tire ensuite, la caisse n'a rien reçu, le joueur oui.
+        CoverSight(entity: Placed(1), handle: 0, blocked: false, at_frame: 25),
+        EnemyState(entity: Placed(1), behavior: "Shoot", at_frame: 50),
+        EntityHealth(net_id: 32, min: Some(24.0), max: Some(24.0), at_frame: 60),
         CoverSight(entity: Placed(1), handle: 0, blocked: false, at_frame: 150),
-        EnemyState(entity: Placed(1), behavior: "Shoot", at_frame: 150),
-        EntityHealth(net_id: 16, min: Some(24.0), max: Some(24.0), at_frame: 259),
+        EntityHealth(net_id: 32, min: Some(24.0), max: Some(24.0), at_frame: 259),
         Health(handle: 0, max: Some(99.0), at_frame: 259),
     ],
 )

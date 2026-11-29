@@ -1,6 +1,6 @@
 // C-9 (testbed, conventions §136) : `tireur_ligne_court` (`ClearShot` au rayon de 4 unités) : aucune position dégagée à portée. La règle ne prend jamais la main
 // (`Shoot` retenu, jamais `ClearShot`) et le comportement d'avant reprend, comme dans le témoin `ligne_tir_temoin` : il tire dans la caisse, qui s'abîme, puis `Chase` ;
-// il ne reste pas figé (sa position change entre f60 et f200).
+// il ne reste pas figé (`Chase` dès f100).
 //
 // À regarder : le tireur tire dans la caisse comme sans la règle, puis marche vers le joueur.
 Scenario(
@@ -9,14 +9,15 @@ Scenario(
     map: "testbed/arena.ldtk",
     frames: 260,
     characters: [
-        (character: "couvert_fragile", x: "540.0", y: "696.0", at_frame: 1),
+        (character: "decor_solide_fragile", x: "540.0", y: "696.0", at_frame: 1),
         (character: "tireur_ligne_court", x: "600.0", y: "696.0", at_frame: 1),
     ],
     players: [(inputs: [])],
     expect: [
         CoverSight(entity: Placed(1), handle: 0, blocked: true, at_frame: 2),
         EnemyState(entity: Placed(1), behavior: "Shoot", at_frame: 10),
-        EntityHealth(net_id: 16, max: Some(23.0), at_frame: 100),
+        EntityHealth(net_id: 32, max: Some(23.0), at_frame: 100),
+        EntityHealth(net_id: 32, min: Some(19.0), max: Some(19.0), at_frame: 259),
         Health(handle: 0, min: Some(100.0), max: Some(100.0), at_frame: 259),
     ],
 )

@@ -1,6 +1,6 @@
 // C-9 (testbed, conventions §136) : le point dégagé le plus proche est **dans un mur**, il est rejeté. `tireur_ligne` collé au mur nord de l'arène, en (600, 764), le joueur 0
-// immobile en (424, 696), un `couvert_fragile` en (540, 743) sur la ligne de tir. Le côté du mur (nord) est refusé par le terrain (`line_of_sight` et `body_cells_free`) :
-// le tireur passe par le côté libre (sud), sans jamais entrer dans le mur (invariant `joueur_hors_mur` n'est pas celui des ennemis : la position est bornée par `EnemyPosition`).
+// immobile en (424, 696), un `decor_solide_fragile` en (540, 743) sur la ligne de tir. Le côté du mur (nord) est refusé par le terrain (`line_of_sight` et `body_cells_free`) :
+// le tireur passe par le côté libre (sud : y <= 764, `EnemyPosition`).
 //
 // À regarder : le tireur longe le mur par le sud de la caisse, voit le joueur et tire ; la caisse garde ses 24 PV.
 Scenario(
@@ -9,15 +9,18 @@ Scenario(
     map: "testbed/arena.ldtk",
     frames: 260,
     characters: [
-        (character: "couvert_fragile", x: "540.0", y: "743.0", at_frame: 1),
+        (character: "decor_solide_fragile", x: "540.0", y: "743.0", at_frame: 1),
         (character: "tireur_ligne", x: "600.0", y: "764.0", at_frame: 1),
     ],
     players: [(inputs: [])],
     expect: [
         CoverSight(entity: Placed(1), handle: 0, blocked: true, at_frame: 2),
         EnemyState(entity: Placed(1), behavior: "ClearShot", at_frame: 10),
-        CoverSight(entity: Placed(1), handle: 0, blocked: false, at_frame: 150),
-        EnemyPosition(entity: Placed(1), y_max: Some(764.0), at_frame: 150),
-        EntityHealth(net_id: 16, min: Some(24.0), max: Some(24.0), at_frame: 259),
+        // Le côté du mur (nord) est refusé : le tireur reste au sud de son poste (y <= 764), ligne dégagée dès f20.
+        EnemyPosition(entity: Placed(1), y_max: Some(764.0), at_frame: 30),
+        CoverSight(entity: Placed(1), handle: 0, blocked: false, at_frame: 30),
+        EnemyState(entity: Placed(1), behavior: "Shoot", at_frame: 50),
+        EntityHealth(net_id: 32, min: Some(24.0), max: Some(24.0), at_frame: 259),
+        Health(handle: 0, max: Some(99.0), at_frame: 259),
     ],
 )

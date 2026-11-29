@@ -197,11 +197,15 @@ pub const CLEAR_RINGS: i32 = 6;
 /// aucun couvert fin ne passe entre deux échantillons.
 const PATH_STEP: i32 = 4;
 
+/// Marge de la ligne de tir dégagée (unités) : un peu plus que le demi-gabarit d'une flèche (mesuré : une flèche
+/// qui rase un couvert à 4,5 unités du coin s'y arrête) et que la tolérance d'arrivée `RETURN_ARRIVE`.
+pub const CLEAR_MARGIN: i32 = 10;
+
 /// La ligne de tir de `eye` vers `target` est dégagée **avec marge** : aucun couvert ne coupe le segment, et
-/// aucun ne le coupe non plus si le tireur s'arrête à `RETURN_ARRIVE` du point (sur un des deux axes, la
-/// tolérance d'arrivée de `rules`) ; même marge que la mise à l'abri de [`find_shelter`], en sens inverse.
+/// aucun ne le coupe non plus s'il est décalé de `CLEAR_MARGIN` sur un des deux axes (la balle a une épaisseur,
+/// le tireur peut s'arrêter un peu avant son point).
 pub fn clear_with_margin(target: FixedVec2, eye: FixedVec2, covers: &[CoverBox]) -> bool {
-    let slack = Fixed::from_num(super::rules::RETURN_ARRIVE);
+    let slack = Fixed::from_num(CLEAR_MARGIN);
     [
         (Fixed::ZERO, Fixed::ZERO),
         (slack, Fixed::ZERO),
@@ -248,6 +252,7 @@ pub fn find_clear_point(
             let point = position + direction * reach;
             if target.distance(&point) >= range
                 || !clear_with_margin(target, point + body.offset, covers)
+                || !clear_with_margin(target, point, covers)
             {
                 continue;
             }

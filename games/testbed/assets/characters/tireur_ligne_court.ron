@@ -48,7 +48,7 @@
         stationary: None,
         behaviors: Some([
             ClearShot(radius: "4.0"),
-            Shoot(weapon: "fireball_gun", pattern: "volee", range: "240.0", cooldown_frames: 200),
+            Shoot(weapon: "fireball_gun", pattern: "salve_postee", range: "240.0", cooldown_frames: 60),
             Chase(profile: "Ground"),
         ]),
     )),

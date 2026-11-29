@@ -29,9 +29,7 @@ use utils::{frame::FrameCount, net_id::GgrsNetId, order_iter, order_mut_iter};
 
 use super::{
     navigation::{AgentBody, FlowFieldCache, NavKey},
-    shelter::{
-        clear_with_margin, cutting_cover, find_clear_point, find_shelter, Body, CoverBox,
-    },
+    shelter::{clear_with_margin, cutting_cover, find_clear_point, find_shelter, Body, CoverBox},
     state::{
         BehaviorRuntime, ChargePhase, CoverPhase, EnemyAiConfig, EnemyBehaviors, EnemyTarget,
         MonsterState, RangedAttackState, ReturnPhase, ShotPhase, TargetType,
@@ -447,7 +445,11 @@ pub fn behavior_select_system(
                         let arrived = position
                             .distance(&fixed_math::FixedVec2::new(point.0, point.1))
                             < fixed_math::Fixed::from_num(RETURN_ARRIVE);
-                        if arrived || clear_with_margin(*target_pos, eye, boxes) {
+                        // Deux lignes : le centre du corps (`CoverSight`) et l'origine des balles (la position).
+                        if arrived
+                            || (clear_with_margin(*target_pos, eye, boxes)
+                                && clear_with_margin(*target_pos, position, boxes))
+                        {
                             runtime.shot = ShotPhase::Idle;
                             info!(
                                 "ggrs{{f={} clear_shot net_id={} phase=done arrived={}}}",
@@ -457,7 +459,10 @@ pub fn behavior_select_system(
                             runtime.shot = ShotPhase::Retry {
                                 until: now.saturating_add(CLEAR_SHOT_RETRY),
                             };
-                            info!("ggrs{{f={} clear_shot net_id={} phase=timeout}}", now, net_id);
+                            info!(
+                                "ggrs{{f={} clear_shot net_id={} phase=timeout}}",
+                                now, net_id
+                            );
                         }
                     }
                     ShotPhase::Retry { until } => {
@@ -472,7 +477,8 @@ pub fn behavior_select_system(
                     && shoot_range
                         .zip(target_distance)
                         .is_some_and(|(range, distance)| distance < range)
-                    && cutting_cover(*target_pos, eye, boxes).is_some()
+                    && (cutting_cover(*target_pos, eye, boxes).is_some()
+                        || cutting_cover(*target_pos, position, boxes).is_some())
                 {
                     let solids = solid_boxes.get_or_insert_with(|| {
                         order_iter!(solid_query)
@@ -1026,13 +1032,13 @@ pub fn behavior_extra(
         }
         // `TakeCover` : il garde la cible en face pendant le trajet et à l'abri ; pas d'évasion par le
         // champ de flux (qui le ramènerait vers le joueur).
-        Behavior::ReturnHome { .. }
-        | Behavior::TakeCover { .. }
-        | Behavior::ClearShot { .. } => Some(MotionExtra {
-            drift: fixed_math::FixedVec2::ZERO,
-            face: target.map(|target| target - position),
-            homing: true,
-        }),
+        Behavior::ReturnHome { .. } | Behavior::TakeCover { .. } | Behavior::ClearShot { .. } => {
+            Some(MotionExtra {
+                drift: fixed_math::FixedVec2::ZERO,
+                face: target.map(|target| target - position),
+                homing: true,
+            })
+        }
         _ => None,
     }
 }
