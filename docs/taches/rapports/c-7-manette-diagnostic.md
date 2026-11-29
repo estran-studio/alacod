@@ -12,6 +12,7 @@
 - Tests `Pad` (`c-7-pad.log`) : muette ⇒ avertie une seule fois ; active ⇒ jamais ; sans joueur local ⇒ jamais ; motif de GUID de `045e:0b13` ⇒ `????00005e040000130b0000????0000` ; les tests de liaisons d'avant restent verts (10/10).
 - `gestes_entree_reelle` (`c-7-gestes.log`) : 4/4 verts.
 - Contrôle rapide découpé (`c-7-check-rapide-49e0f869.log`) : `make` sans `test_crates` code 0 ; `test_crates` découpé : 61 binaires, 0 échec, code 0 (1 966 s, total 2 879 s). Format corrigé en cours de route (`cargo fmt`, première passe arrêtée à 3 s, `check-rapide-decoupe-762489ec.log`).
+- **Contrôle final sur le commit de fusion `4499c822`** (main `78a774ce` + C-7, § de C-7 renuméroté **§ 135**, C-8 garde § 134) : `c-7-check-rapide-4499c822.log` ; `make` sans `test_crates` code 0 (2 466 s), `test_crates` découpé code 0, aucun binaire en échec (1 534 s, total 4 001 s).
 - Aucune `.trace` modifiée (`git diff --stat` : aucune), aucun BLESS, aucun système de `GgrsSchedule` : `schedule_order_diff` non joué.
 
 ## Preuve en direct à faire avec William
